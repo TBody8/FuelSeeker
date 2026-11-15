@@ -3,10 +3,11 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { costcoFeedPlugin } from './server/costco-local.js'
 import { nationalFeedPlugin } from './server/national-local.js'
+import { stationHistoryPlugin } from './server/station-history.js'
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), costcoFeedPlugin(), nationalFeedPlugin()],
+  plugins: [react(), tailwindcss(), costcoFeedPlugin(), nationalFeedPlugin(), stationHistoryPlugin()],
   server: {
     host: true,
     allowedHosts: true,

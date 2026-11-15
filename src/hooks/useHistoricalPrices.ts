@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { fetchStationHistory, sampleDates } from '../services/historicalService'
+import { fetchSharedStationHistory } from '../services/stationHistoryService'
 import type { HistoricalStationPoint, Station } from '../types'
-import { HISTORICAL_SAMPLES, HISTORICAL_STEP_WEEKS } from '../utils/constants'
 
 interface HistoricalState {
   data: HistoricalStationPoint[]
@@ -28,21 +27,20 @@ export function useHistoricalPrices(station: Station | null, enabled = true) {
     controllerRef.current = controller
 
     const id = ++requestId.current
-    const dates = sampleDates(HISTORICAL_SAMPLES, HISTORICAL_STEP_WEEKS)
 
     setState({ data: [], loading: true, progress: 0, error: null, warning: null })
 
     try {
-      const data = await fetchStationHistory(target, dates, controller.signal, (done, total) => {
+      const result = await fetchSharedStationHistory(target, controller.signal, (done, total) => {
         if (requestId.current === id && !controller.signal.aborted) {
           setState((prev) => ({ ...prev, progress: total > 0 ? done / total : 1 }))
         }
       })
       if (requestId.current !== id || controller.signal.aborted) return
       setState({
-        data, loading: false, progress: 1, error: null,
-        warning: data.length < dates.length
-          ? `No se pudieron cargar ${dates.length - data.length} fechas. Se muestran las disponibles.`
+        data: result.data, loading: false, progress: 1, error: null,
+        warning: result.missingDates.length
+          ? `No se pudieron cargar ${result.missingDates.length} fechas. Se muestran las disponibles.`
           : null,
       })
     } catch (err: unknown) {

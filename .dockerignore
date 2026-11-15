@@ -6,3 +6,4 @@ Skills_Section
 tests
 *.log
 data/*.tmp
+data/station-history

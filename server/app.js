@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { extname, resolve, sep } from 'node:path'
 import { readFeed, startCostcoScheduler } from './costco-local.js'
 import { readNationalFeed, startNationalScheduler } from './national-local.js'
+import { stationHistoryStore } from './station-history.js'
 
 const dist = fileURLToPath(new URL('../dist', import.meta.url))
 const types = {
@@ -35,7 +36,7 @@ function json(response, status, data, head = false) {
   response.end(head ? undefined : payload)
 }
 
-export function createAppServer() {
+export function createAppServer({ historyStore = stationHistoryStore } = {}) {
   return createServer(async (request, response) => {
     response.compressJson = acceptsGzip(request)
     const head = request.method === 'HEAD'
@@ -51,6 +52,13 @@ export function createAppServer() {
       }
       if (url.pathname === '/api/costco-prices') return json(response, 200, await readFeed(), head)
       if (url.pathname === '/api/health') return json(response, 200, { status: 'ok' }, head)
+      if (url.pathname === '/api/station-history') {
+        if (head) return json(response, 405, { error: 'Usar GET para consultar el histórico.' }, true)
+        const result = await historyStore.get(
+          Number(url.searchParams.get('province')), url.searchParams.get('station') || '',
+        )
+        return json(response, result.status, result.body)
+      }
       if (url.pathname.startsWith('/api/')) {
         if (!mitecoPath.test(url.pathname)) return json(response, 404, { error: 'Endpoint no disponible.' }, head)
         const target = `https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes${url.pathname.slice(4)}`

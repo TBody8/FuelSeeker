@@ -87,6 +87,28 @@ con su fecha original y un aviso. No se cambia su fecha para simular actualidad.
 
 ## Rendimiento
 
+### Históricos individuales compartidos
+
+`/api/station-history?province=28&station=9001` prepara bajo demanda 26
+snapshots provinciales (ayer y fechas quincenales fijas) y devuelve únicamente
+los precios de la estación solicitada. Mientras se prepara responde HTTP 202
+con progreso; el navegador relee el estado cada segundo y puede cancelar su
+espera sin cancelar el trabajo compartido.
+
+La caché compacta se escribe atómicamente en
+`DATA_DIR/station-history/{provincia}.json`, dentro del mismo volumen persistente.
+No guarda direcciones ni respuestas completas de MITECO. Las estaciones de la
+misma provincia y todos los visitantes reutilizan esos snapshots. Hay un máximo
+global de tres descargas simultáneas y cuatro provincias preparándose; las demás
+reciben una respuesta de servidor ocupado. Los fallos no se guardan como precios
+vacíos y se pueden reintentar tras una pausa de un minuto.
+
+No se recorren las 52 provincias ni se actualizan provincias sin visitas.
+La primera consulta del día añade ayer; las quincenas anteriores se reutilizan.
+Se conservan como máximo 26 snapshots por provincia, más el último reciente
+conocido si falla su sustituto. Una estación ausente tiene precios `null`, no cero.
+Costco conserva su histórico independiente de Telegram.
+
 La carga inicial precarga un JSON de aproximadamente 4 KB (alrededor de 1 KB
 comprimido). El gráfico nacional usa SVG ligero para sus 13 o 21 muestras,
 sin descargar Chart.js; los históricos por estación conservan Chart.js bajo
