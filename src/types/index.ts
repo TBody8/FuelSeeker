@@ -19,6 +19,12 @@ export interface Station {
   brand: string
   priceGasoline95: number | null
   priceDieselA: number | null
+  priceBasis?: 'costco-member-estimate' | 'costco-telegram'
+  priceSource?: {
+    publishedAt: string
+    sourceUrl: string
+    checkedAt: string | null
+  }
 }
 
 export interface Province {
@@ -59,11 +65,15 @@ export interface NationalAverage {
   stationCount: number
 }
 
+export type GeolocationAccuracy = 'exact' | 'approx' | 'none'
+
 export interface GeolocationState {
   coords: Coordinates | null
   loading: boolean
   error: string | null
   permissionDenied: boolean
+  accuracy?: GeolocationAccuracy
+  isExact?: boolean
 }
 
 export type ThemeMode = 'light' | 'dark'

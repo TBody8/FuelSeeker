@@ -8,6 +8,7 @@ interface HistoricalState {
   loading: boolean
   progress: number
   error: string | null
+  warning: string | null
 }
 
 export function useHistoricalPrices(station: Station | null, enabled = true) {
@@ -16,26 +17,47 @@ export function useHistoricalPrices(station: Station | null, enabled = true) {
     loading: false,
     progress: 0,
     error: null,
+    warning: null,
   })
   const requestId = useRef(0)
+  const controllerRef = useRef<AbortController | null>(null)
 
   const load = useCallback(async (target: Station) => {
+    controllerRef.current?.abort()
+    const controller = new AbortController()
+    controllerRef.current = controller
+
     const id = ++requestId.current
     const dates = sampleDates(HISTORICAL_SAMPLES, HISTORICAL_STEP_WEEKS)
 
-    setState({ data: [], loading: true, progress: 0, error: null })
+    setState({ data: [], loading: true, progress: 0, error: null, warning: null })
 
     try {
-      const data = await fetchStationHistory(target, dates)
-      if (requestId.current !== id) return
-      setState({ data, loading: false, progress: 1, error: null })
-    } catch {
-      if (requestId.current !== id) return
+      const data = await fetchStationHistory(target, dates, controller.signal, (done, total) => {
+        if (requestId.current === id && !controller.signal.aborted) {
+          setState((prev) => ({ ...prev, progress: total > 0 ? done / total : 1 }))
+        }
+      })
+      if (requestId.current !== id || controller.signal.aborted) return
+      setState({
+        data, loading: false, progress: 1, error: null,
+        warning: data.length < dates.length
+          ? `No se pudieron cargar ${dates.length - data.length} fechas. Se muestran las disponibles.`
+          : null,
+      })
+    } catch (err: unknown) {
+      if (controller.signal.aborted || requestId.current !== id) {
+        return
+      }
       setState({
         data: [],
         loading: false,
         progress: 0,
-        error: 'No se pudo cargar el historial de precios.',
+        error:
+          err instanceof Error && err.message
+            ? err.message
+            : 'No se pudo cargar el historial de precios.',
+        warning: null,
       })
     }
   }, [])
@@ -43,10 +65,17 @@ export function useHistoricalPrices(station: Station | null, enabled = true) {
   useEffect(() => {
     if (!station || !enabled) {
       requestId.current += 1
-      setState({ data: [], loading: false, progress: 0, error: null })
+      controllerRef.current?.abort()
+      controllerRef.current = null
+      setState({ data: [], loading: false, progress: 0, error: null, warning: null })
       return
     }
     void load(station)
+    return () => {
+      requestId.current += 1
+      controllerRef.current?.abort()
+      controllerRef.current = null
+    }
   }, [station, enabled, load])
 
   return { ...state, load }

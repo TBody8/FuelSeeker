@@ -35,16 +35,22 @@ export function StationCard({
   const cardRef = useRef<HTMLElement>(null)
   const historyRef = useRef<HTMLDivElement>(null)
 
-  const affiliation = getStationAffiliation(station.brand, station.address)
+  const affiliation = getStationAffiliation(station.brand, station.address, station.id, station.priceSource)
 
   // Auto-scroll al seleccionar desde el mapa o lista
   useEffect(() => {
     if (selected && cardRef.current) {
-      cardRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      cardRef.current.scrollIntoView({
+        behavior: prefersReduced ? 'auto' : 'smooth',
+        block: 'nearest',
+      })
     }
   }, [selected])
 
-  // Micro-feedback táctil GSAP al seleccionar
+  // Micro-feedback táctil GSAP al seleccionar (respetando prefers-reduced-motion)
   useGSAP(
     () => {
       if (!selected || !cardRef.current) return
@@ -92,8 +98,8 @@ export function StationCard({
           return ratio <= 0.33
             ? 'text-emerald-700 dark:text-emerald-400'
             : ratio >= 0.66
-              ? 'text-red-600 dark:text-red-400'
-              : 'text-amber-600 dark:text-amber-400'
+              ? 'text-red-700 dark:text-red-400'
+              : 'text-amber-700 dark:text-amber-400'
         })()
       : 'text-ink dark:text-slate-100'
 
@@ -104,66 +110,75 @@ export function StationCard({
   return (
     <article
       ref={cardRef}
-      onClick={() => onSelect(station)}
-      className={`group cursor-pointer rounded-xl border p-2.5 transition-all duration-200 ${
+      className={`group rounded-xl border p-2.5 transition-colors duration-200 ${
         selected
           ? 'border-accent ring-2 ring-accent/30 bg-emerald-500/10 shadow-sm dark:border-emerald-500/60 dark:bg-emerald-500/15'
           : 'border-slate-200/80 bg-white/90 hover:border-slate-300 hover:shadow-tight dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <div className="mb-1 flex flex-wrap items-center gap-1">
-            {cheapest && (
-              <Badge tone="accent" className="text-[10px] px-1.5 py-0">
-                Más barata
-              </Badge>
-            )}
-            {affiliation && (
-              <span
-                className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${affiliation.badgeClass}`}
-              >
-                <CreditCard size={10} />
-                {affiliation.badgeText}
+        {/* Botón nativo para selección de estación accesible por teclado sin anidamiento inválido */}
+        <button
+          type="button"
+          onClick={() => onSelect(station)}
+          aria-pressed={selected}
+          aria-label={`Seleccionar estación ${station.brand}, ${station.address}. Precio: ${formatPrice(price)}`}
+          className="flex min-w-0 flex-1 items-start text-left rounded-lg p-1 -m-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <div className="min-w-0 flex-1">
+            <div className="mb-1 flex flex-wrap items-center gap-1">
+              {cheapest && (
+                <Badge tone="accent" className="text-[10px] px-1.5 py-0">
+                  Más barata
+                </Badge>
+              )}
+              {affiliation && (
+                <span
+                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${affiliation.badgeClass}`}
+                >
+                  <CreditCard size={10} aria-hidden="true" />
+                  {affiliation.badgeText}
+                </span>
+              )}
+            </div>
+            <h3 className="truncate text-xs font-bold text-ink dark:text-slate-100 sm:text-sm">
+              {station.brand}
+            </h3>
+            <p className="mt-0.5 line-clamp-1 text-[11px] leading-tight text-ink-soft dark:text-slate-400">
+              {station.address}
+            </p>
+            <div className="mt-1 flex items-center gap-1 text-[10.5px] font-medium text-ink-faint dark:text-slate-400">
+              <span className="inline-flex items-center gap-0.5">
+                <Navigation size={10} aria-hidden="true" />
+                {formatDistance(distanceKm)}
               </span>
-            )}
+              <span aria-hidden="true">·</span>
+              <span className="truncate">{station.municipality}</span>
+            </div>
           </div>
-          <h3 className="truncate text-xs font-bold text-ink dark:text-slate-100 sm:text-sm">
-            {station.brand}
-          </h3>
-          <p className="mt-0.5 line-clamp-1 text-[11px] leading-tight text-ink-soft dark:text-slate-400">
-            {station.address}
-          </p>
-          <div className="mt-1 flex items-center gap-1 text-[10.5px] font-medium text-ink-faint dark:text-slate-500">
-            <span className="inline-flex items-center gap-0.5">
-              <Navigation size={10} aria-hidden="true" />
-              {formatDistance(distanceKm)}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="truncate">{station.municipality}</span>
-          </div>
-        </div>
+        </button>
 
-        <div className="flex shrink-0 flex-col items-end gap-1">
+        {/* Acciones y precio (separados del botón principal) */}
+        <div className="flex shrink-0 flex-col items-end gap-0.5">
           <span
             className={`price-nums text-base font-extrabold leading-none sm:text-lg ${priceTone}`}
           >
             {formatPrice(price)}
           </span>
           {affiliation?.type === 'costco' && (
-            <span className="text-[9.5px] font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
-              Precio socio
+            <span className="text-[9.5px] font-bold tracking-tight text-emerald-800 dark:text-emerald-300">
+              {station.priceSource ? 'Precio socio' : 'Socio estimado'}
             </span>
           )}
           <a
             href={stationMapsUrl(station.lat, station.lng)}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
-            className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-accent transition-colors duration-150 hover:text-accent-strong dark:text-emerald-400 dark:hover:text-emerald-300"
+            aria-label={`Abrir ruta en Google Maps a ${station.brand}, ${station.address}`}
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-end gap-1 text-[11px] font-semibold text-accent transition-colors duration-150 hover:text-accent-strong dark:text-emerald-400 dark:hover:text-emerald-300"
           >
-            <ExternalLink size={10} aria-hidden="true" />
-            Maps
+            <ExternalLink size={11} aria-hidden="true" />
+            <span>Maps</span>
           </a>
         </div>
       </div>
@@ -171,26 +186,31 @@ export function StationCard({
       {affiliation && (
         <div className={`mt-1.5 text-[10px] leading-tight ${affiliation.textClass}`}>
           {affiliation.note}
+          {station.priceSource && (
+            <a href={station.priceSource.sourceUrl} target="_blank" rel="noopener noreferrer"
+              className="mt-1 inline-flex min-h-[44px] items-center underline">Ver publicación</a>
+          )}
         </div>
       )}
 
-      <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-1.5 dark:border-slate-800/80">
+      {/* Control de histórico con touch area >= 44px */}
+      <div className="mt-1 flex items-center justify-between border-t border-slate-100 pt-0.5 dark:border-slate-800/80">
         <button
           type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            handleExpand()
-          }}
+          onClick={handleExpand}
           aria-expanded={expanded}
-          className="inline-flex items-center gap-1 text-[11px] font-semibold text-ink-faint transition-colors duration-150 hover:text-accent dark:hover:text-emerald-400"
+          aria-label={expanded ? `Ocultar evolución anual de ${station.brand}` : `Ver evolución anual de precios de ${station.brand}`}
+          className="inline-flex min-h-[44px] items-center gap-1 text-[11px] font-semibold text-ink-soft transition-colors duration-150 hover:text-accent dark:text-slate-300 dark:hover:text-emerald-400"
         >
           {expanded ? (
             <>
-              Ocultar <ChevronUp size={12} aria-hidden="true" />
+              <span>Ocultar histórico</span>
+              <ChevronUp size={14} aria-hidden="true" />
             </>
           ) : (
             <>
-              Evolución anual <ChevronDown size={12} aria-hidden="true" />
+              <span>{affiliation?.type === 'costco' ? 'Histórico de socios' : 'Evolución anual'}</span>
+              <ChevronDown size={14} aria-hidden="true" />
             </>
           )}
         </button>
@@ -199,8 +219,7 @@ export function StationCard({
       {expanded ? (
         <div
           ref={historyRef}
-          className="mt-2.5"
-          onClick={(e) => e.stopPropagation()}
+          className="mt-2"
         >
           {children}
         </div>

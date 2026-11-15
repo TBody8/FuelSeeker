@@ -30,6 +30,34 @@ npm run dev
 
 La aplicación arranca en `http://localhost:5173`.
 
+### Media nacional rápida y despliegue con Dokploy
+
+`npm run sync:national` prepara las medias de 1 y 5 años en el servidor.
+La web precarga un JSON pequeño; abrir el gráfico o cambiar de período no
+descarga históricos nacionales de MITECO. Se conserva la última serie válida
+si falla una actualización.
+
+Para probar la versión de producción en local: `npm run build` y `npm start`
+(http://localhost:3000). La tarea nacional se programa a las 06:00 de Madrid;
+Costco mantiene las 23:00. Ambas necesitan que el proceso esté activo.
+
+Configuración del constructor Dockerfile, puerto y volumen persistente:
+[server/DOKPLOY.md](server/DOKPLOY.md).
+
+### Precios de socio Costco
+
+Costco usa los precios de Gas95 y Diesel publicados por el canal público
+[@costco_gasolineras](https://t.me/costco_gasolineras), no oficial de la marca.
+Las tarjetas, los marcadores y el histórico utilizan la misma fuente.
+La fecha publicada se muestra junto al precio.
+
+- `npm run sync:costco:history`: importa el histórico público completo.
+- `npm run sync:costco`: ejecuta una consulta manual y conserva las publicaciones anteriores.
+- Sincronización diaria: 23:00, zona `Europe/Madrid`; no se consulta Telegram por visitante.
+
+La tarea necesita un proceso local activo o el Worker configurado y desplegado.
+Configuración, almacenamiento y límites: [server/COSTCO.md](server/COSTCO.md).
+
 ## API oficial del MITECO
 
 Datos vía la API pública REST de precios de carburantes:

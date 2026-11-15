@@ -1,18 +1,33 @@
-/**
- * FuelSeeker - Cloudflare Worker Edge Proxy
- * 
- * Funcionalidad:
- * 1. Proxy inverso hacia la API del MITECO (evita problemas de CORS en producción).
- * 2. Compresión automática Brotli y Gzip (reduce hasta un 93% el tamaño de las respuestas).
- * 3. Edge Caching inteligente de 15 minutos en los datacenters de Madrid, Barcelona, etc.
- * 4. Tiempo de respuesta para usuarios: pasa de ~1.500 ms a < 20 ms.
- */
+import seed from '../data/costco-prices.json' with { type: 'json' }
+import { FEED_KEY, madridParts, shouldRunScheduled, synchronizeFeed } from './costco-feed.js'
 
 const MITECO_BASE = 'https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes'
 const CACHE_TTL_SECONDS = 900 // 15 minutos (MITECO actualiza precios cada 30 min)
 
 export default {
-  async fetch(request) {
+  async scheduled(controller, env, context) {
+    const now = new Date(controller.scheduledTime)
+    if (!env.COSTCO_PRICES) throw new Error('Falta el binding KV COSTCO_PRICES.')
+    const previous = await env.COSTCO_PRICES.get(FEED_KEY, 'json') || seed
+    if (!shouldRunScheduled(previous, now)) return
+    context.waitUntil((async () => {
+      const lastScheduledDate = madridParts(now).date
+      // Se registra el intento incluso si Telegram falla: una consulta programada al día.
+      await env.COSTCO_PRICES.put(FEED_KEY, JSON.stringify({
+        ...previous, lastScheduledDate, lastAttemptAt: now.toISOString(),
+      }))
+      try {
+        const feed = await synchronizeFeed(previous)
+        await env.COSTCO_PRICES.put(FEED_KEY, JSON.stringify({ ...feed, lastScheduledDate }))
+      } catch (error) {
+        await env.COSTCO_PRICES.put(FEED_KEY, JSON.stringify({
+          ...previous, lastScheduledDate, lastAttemptAt: now.toISOString(), lastError: error.message,
+        }))
+        throw error
+      }
+    })())
+  },
+  async fetch(request, env) {
     // Manejar preflight OPTIONS para CORS
     if (request.method === 'OPTIONS') {
       return new Response(null, {
@@ -26,12 +41,53 @@ export default {
     }
 
     if (request.method !== 'GET' && request.method !== 'HEAD') {
-      return new Response('Method Not Allowed', { status: 405 })
+      return new Response('Method Not Allowed', {
+        status: 405,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+        },
+      })
     }
 
     const url = new URL(request.url)
+    if (url.pathname === '/api/costco-prices') {
+      const feed = env?.COSTCO_PRICES
+        ? await env.COSTCO_PRICES.get(FEED_KEY, 'json') || seed
+        : { ...seed, lastError: 'Sincronización diaria pendiente: configura el binding COSTCO_PRICES.' }
+      return new Response(request.method === 'HEAD' ? null : JSON.stringify(feed), {
+        headers: {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Access-Control-Allow-Origin': '*',
+          'Cache-Control': 'no-store',
+        },
+      })
+    }
+    if (url.pathname !== '/api' && !url.pathname.startsWith('/api/')) {
+      return new Response(JSON.stringify({ error: 'Not Found' }), {
+        status: 404,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Content-Type': 'application/json',
+        },
+      })
+    }
+
     // Extrae la ruta relativa tras /api/...
     const targetPath = url.pathname.replace(/^\/api\/?/, '')
+    const normalizedPath = targetPath.replace(/^\/+|\/+$/g, '')
+    if (normalizedPath === 'EstacionesTerrestres') {
+      return new Response(
+        JSON.stringify({ error: 'Endpoint nacional completo bloqueado. Filtra por provincia o municipio.' }),
+        {
+          status: 403,
+          headers: {
+            'Access-Control-Allow-Origin': '*',
+            'Content-Type': 'application/json',
+          },
+        },
+      )
+    }
+
     const targetUrl = `${MITECO_BASE}/${targetPath}${url.search}`
 
     // 1. Consultar la caché de Cloudflare Edge
@@ -53,6 +109,7 @@ export default {
     // 2. Si no está en caché, consultar al servidor del MITECO
     try {
       const apiResponse = await fetch(targetUrl, {
+        method: request.method,
         headers: {
           'Accept': 'application/json',
           'User-Agent': 'FuelSeeker-App/1.0',
@@ -64,7 +121,7 @@ export default {
           status: apiResponse.status,
           headers: {
             'Access-Control-Allow-Origin': '*',
-            'Content-Type': 'application/json',
+            'Content-Type': apiResponse.headers.get('Content-Type') || 'text/plain; charset=utf-8',
           },
         })
       }
@@ -81,8 +138,10 @@ export default {
         headers: responseHeaders,
       })
 
-      // Guardar en la caché Edge de Cloudflare
-      await cache.put(request, response.clone())
+      // Guardar en la caché Edge de Cloudflare (solo peticiones GET)
+      if (request.method === 'GET') {
+        await cache.put(request, response.clone())
+      }
 
       return response
     } catch (err) {

@@ -1,0 +1,12 @@
+name = "fuel-seeker-api"
+main = "cloudflare-worker.js"
+compatibility_date = "2026-11-15"
+
+[triggers]
+# Cloudflare usa UTC. El código solo consulta Telegram en el disparo que
+# corresponde a las 23:00 de Europe/Madrid (horario de verano/invierno).
+crons = ["0 21,22 * * *"]
+
+[[kv_namespaces]]
+binding = "COSTCO_PRICES"
+id = "REEMPLAZAR_POR_ID_DEL_NAMESPACE_KV"

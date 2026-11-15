@@ -15,9 +15,13 @@ export function ThemeToggle({ theme, onToggle }: ThemeToggleProps) {
       onClick={onToggle}
       aria-label={label}
       title={label}
-      className="group inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white/80 text-ink-soft transition-colors duration-200 hover:border-accent hover:text-accent dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:text-emerald-400"
+      className="group inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white/80 text-ink-soft transition-colors duration-200 hover:border-accent hover:text-accent dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300 dark:hover:text-emerald-400"
     >
-      {isDark ? <Sun size={18} strokeWidth={2} /> : <Moon size={18} strokeWidth={2} />}
+      {isDark ? (
+        <Sun size={18} strokeWidth={2} aria-hidden="true" />
+      ) : (
+        <Moon size={18} strokeWidth={2} aria-hidden="true" />
+      )}
     </button>
   )
 }

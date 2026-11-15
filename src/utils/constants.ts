@@ -10,6 +10,11 @@ export const DEFAULT_RADIUS_KM = 10
 export const RADIUS_MIN_KM = 1
 export const RADIUS_MAX_KM = 50
 
+export function clampRadius(radius: number): number {
+  if (Number.isNaN(radius)) return DEFAULT_RADIUS_KM
+  return Math.min(Math.max(radius, RADIUS_MIN_KM), RADIUS_MAX_KM)
+}
+
 export const HISTORICAL_SAMPLES = 26
 export const HISTORICAL_STEP_WEEKS = 2
 export const HISTORICAL_CONCURRENCY = 8

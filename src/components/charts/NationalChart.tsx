@@ -31,7 +31,7 @@ export function NationalChart({ data, loading, progress, isDark }: NationalChart
   if (data.length === 0) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <p className="text-sm text-ink-faint dark:text-slate-500">
+        <p className="text-sm text-ink-faint dark:text-slate-400">
           No hay datos nacionales disponibles todavía.
         </p>
       </div>
@@ -92,7 +92,7 @@ export function NationalChart({ data, loading, progress, isDark }: NationalChart
       <div className="h-56">
         <Line data={chartData} options={baseChartOptions(isDark)} />
       </div>
-      <p className="mt-2 text-[11px] text-ink-faint dark:text-slate-500">
+      <p className="mt-2 text-[11px] text-ink-faint dark:text-slate-400">
         Media nacional aproximada del último año (muestreo mensual) en todas las
         estaciones de España. Fuente: MITECO.
       </p>

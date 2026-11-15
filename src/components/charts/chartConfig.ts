@@ -39,6 +39,10 @@ export function baseChartOptions(
   period: '1y' | '5y' = '1y',
 ): ChartOptions<'line'> {
   const is5y = period === '5y'
+  const prefersReduced =
+    typeof window !== 'undefined' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
   return {
     responsive: true,
     maintainAspectRatio: false,
@@ -46,10 +50,12 @@ export function baseChartOptions(
       mode: 'index',
       intersect: false,
     },
-    animation: {
-      duration: 500,
-      easing: 'easeOutQuart',
-    },
+    animation: prefersReduced
+      ? false
+      : {
+          duration: 500,
+          easing: 'easeOutQuart',
+        },
     plugins: {
       legend: {
         position: 'top',

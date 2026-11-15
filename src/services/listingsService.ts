@@ -10,6 +10,7 @@ interface MunicipalityRaw {
 }
 
 const municipalitiesByProvince = new Map<number, Municipality[]>()
+const inFlightMunicipalities = new Map<number, Promise<Municipality[]>>()
 
 export async function fetchProvinces(): Promise<Province[]> {
   // Catálogo estático oficial: 0ms de red, respuesta instantánea
@@ -26,32 +27,47 @@ export async function fetchMunicipalitiesByProvince(
     const rawCache = localStorage.getItem(`gasolineras:mun_${provinceId}`)
     if (rawCache) {
       const parsed = JSON.parse(rawCache) as Municipality[]
-      municipalitiesByProvince.set(provinceId, parsed)
-      return parsed
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        municipalitiesByProvince.set(provinceId, parsed)
+        return parsed
+      }
     }
   } catch {
-    // fallback
+    // Fallback silencioso si falla storage o JSON corrupto
   }
 
-  const raw = await fetchJson<MunicipalityRaw[]>(
-    `/Listados/MunicipiosPorProvincia/${provinceId}`,
-  )
-  const municipalities = raw.map((r) => ({
-    id: Number.parseInt(r['IDMunicipio'], 10) || 0,
-    name: r['Municipio'],
-    provinceId: Number.parseInt(r['IDProvincia'], 10) || 0,
-    provinceName: r['Provincia'],
-  }))
+  // Deduplicación de peticiones en vuelo concurrentes
+  const existingPromise = inFlightMunicipalities.get(provinceId)
+  if (existingPromise) return existingPromise
 
-  municipalitiesByProvince.set(provinceId, municipalities)
-  try {
-    localStorage.setItem(
-      `gasolineras:mun_${provinceId}`,
-      JSON.stringify(municipalities),
-    )
-  } catch {
-    // ignore
-  }
+  const fetchPromise = (async () => {
+    try {
+      const raw = await fetchJson<MunicipalityRaw[]>(
+        `/Listados/MunicipiosPorProvincia/${provinceId}`,
+      )
+      const municipalities = raw.map((r) => ({
+        id: Number.parseInt(r['IDMunicipio'], 10) || 0,
+        name: r['Municipio'],
+        provinceId: Number.parseInt(r['IDProvincia'], 10) || 0,
+        provinceName: r['Provincia'],
+      }))
 
-  return municipalities
+      municipalitiesByProvince.set(provinceId, municipalities)
+      try {
+        localStorage.setItem(
+          `gasolineras:mun_${provinceId}`,
+          JSON.stringify(municipalities),
+        )
+      } catch {
+        // ignore
+      }
+
+      return municipalities
+    } finally {
+      inFlightMunicipalities.delete(provinceId)
+    }
+  })()
+
+  inFlightMunicipalities.set(provinceId, fetchPromise)
+  return fetchPromise
 }

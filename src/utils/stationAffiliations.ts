@@ -1,4 +1,5 @@
 import { isCostcoStation } from './costcoPricing'
+import type { Station } from '../types'
 
 export interface StationAffiliation {
   type: 'costco' | 'cooperative' | 'bonarea' | 'carrefour' | 'alcampo' | 'leclerc' | 'eroski'
@@ -8,17 +9,24 @@ export interface StationAffiliation {
   textClass: string
 }
 
-export function getStationAffiliation(brand: string, address: string = ''): StationAffiliation | null {
-  const b = brand.toUpperCase()
-  const a = address.toUpperCase()
+/**
+ * Identifica la afiliación de una estación a partir de su marca y dirección.
+ * Todas las notas y distintivos son informativos y evitan garantías o porcentajes
+ * promocionales no verificados.
+ */
+export function getStationAffiliation(brand: string, address: string = '', id?: string, source?: Station['priceSource']): StationAffiliation | null {
+  const b = (brand || '').toUpperCase()
+  const a = (address || '').toUpperCase()
 
-  if (isCostcoStation(brand, address)) {
+  if (isCostcoStation(brand, address, id)) {
     return {
       type: 'costco',
-      badgeText: 'Tarifa Socio Costco',
-      note: '* Precio de socio garantizado en surtidor (-1 ct/L respecto a la más barata de la zona).',
-      badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
-      textClass: 'text-emerald-700/90 dark:text-emerald-300/90',
+      badgeText: source ? 'Socio Costco · Telegram' : 'Socio Costco · estimado',
+      note: source
+        ? `Precio de socio publicado el ${new Date(source.publishedAt).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'short' })}. Fuente: @costco_gasolineras, canal no oficial. Requiere membresía.`
+        : 'Precio de socio estimado, no publicado por Costco: 0,010 €/L por debajo del mínimo local (mismo municipio o 12 km); sin referencias, se usa la provincia o un descuento orientativo del 10,5 % en gasolina y 11 % en gasóleo. Requiere membresía.',
+      badgeClass: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
+      textClass: 'text-emerald-800 dark:text-emerald-300',
     }
   }
 
@@ -36,8 +44,8 @@ export function getStationAffiliation(brand: string, address: string = ''): Stat
       type: 'cooperative',
       badgeText: 'Cooperativa / Socios',
       note: '* Estación de cooperativa: precios de socio (puede requerir membresía local).',
-      badgeClass: 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300',
-      textClass: 'text-emerald-700/90 dark:text-emerald-300/90',
+      badgeClass: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200',
+      textClass: 'text-emerald-800 dark:text-emerald-300',
     }
   }
 
@@ -45,9 +53,9 @@ export function getStationAffiliation(brand: string, address: string = ''): Stat
     return {
       type: 'bonarea',
       badgeText: 'bonÀrea',
-      note: '* Red bonÀrea: precios directos con descuentos adicionales vía Tarjeta/App bonÀrea.',
-      badgeClass: 'bg-blue-500/15 text-blue-700 dark:bg-blue-500/20 dark:text-blue-300',
-      textClass: 'text-blue-700/90 dark:text-blue-300/90',
+      note: '* Red bonÀrea: ventajas y condiciones directas con Tarjeta o App bonÀrea.',
+      badgeClass: 'bg-blue-100 text-blue-900 dark:bg-blue-950/60 dark:text-blue-200',
+      textClass: 'text-blue-800 dark:text-blue-300',
     }
   }
 
@@ -55,9 +63,9 @@ export function getStationAffiliation(brand: string, address: string = ''): Stat
     return {
       type: 'carrefour',
       badgeText: 'Club Carrefour',
-      note: '* Acumula hasta un 8% en el Chequeahorro con la tarjeta El Club Carrefour.',
-      badgeClass: 'bg-sky-500/15 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300',
-      textClass: 'text-sky-700/90 dark:text-sky-300/90',
+      note: '* Programa de fidelización Club Carrefour: acumulación y ventajas según condiciones vigentes.',
+      badgeClass: 'bg-sky-100 text-sky-900 dark:bg-sky-950/60 dark:text-sky-200',
+      textClass: 'text-sky-800 dark:text-sky-300',
     }
   }
 
@@ -65,9 +73,9 @@ export function getStationAffiliation(brand: string, address: string = ''): Stat
     return {
       type: 'alcampo',
       badgeText: 'Club Alcampo',
-      note: '* Descuento directo o acumulable al repostar con la tarjeta Club Alcampo.',
-      badgeClass: 'bg-rose-500/15 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300',
-      textClass: 'text-rose-700/90 dark:text-rose-300/90',
+      note: '* Ventajas o promociones al repostar con la tarjeta Club Alcampo.',
+      badgeClass: 'bg-rose-100 text-rose-900 dark:bg-rose-950/60 dark:text-rose-200',
+      textClass: 'text-rose-800 dark:text-rose-300',
     }
   }
 
@@ -75,9 +83,9 @@ export function getStationAffiliation(brand: string, address: string = ''): Stat
     return {
       type: 'leclerc',
       badgeText: 'Tarjeta E.Leclerc',
-      note: '* Bonificación especial en tarjeta de fidelidad E.Leclerc.',
-      badgeClass: 'bg-indigo-500/15 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300',
-      textClass: 'text-indigo-700/90 dark:text-indigo-300/90',
+      note: '* Bonificación con tarjeta de fidelidad E.Leclerc.',
+      badgeClass: 'bg-indigo-100 text-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-200',
+      textClass: 'text-indigo-800 dark:text-indigo-300',
     }
   }
 
@@ -85,9 +93,9 @@ export function getStationAffiliation(brand: string, address: string = ''): Stat
     return {
       type: 'eroski',
       badgeText: 'Eroski Club',
-      note: '* Descuentos y ahorro acumulable con tarjeta Eroski Club / Travel Club.',
-      badgeClass: 'bg-red-500/15 text-red-700 dark:bg-red-500/20 dark:text-red-300',
-      textClass: 'text-red-700/90 dark:text-red-300/90',
+      note: '* Ventajas y ahorro al repostar con tarjeta Eroski Club / Travel Club.',
+      badgeClass: 'bg-red-100 text-red-900 dark:bg-red-950/60 dark:text-red-200',
+      textClass: 'text-red-800 dark:text-red-300',
     }
   }
 

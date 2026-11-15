@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import type { Coordinates, FuelType, Station } from '../../types'
+import { clampRadius } from '../../utils/constants'
 import { RadiusCircle } from './RadiusCircle'
 import { StationCluster } from './StationCluster'
 import { FlyToCenter } from './FlyToCenter'
@@ -30,9 +31,19 @@ function LocateControl({
   const map = useMap()
 
   const handleLocate = () => {
-    if (userCoords) {
+    if (!userCoords) return
+    if (onLocate) {
+      onLocate()
+      return
+    }
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (prefersReducedMotion) {
+      map.setView([userCoords.lat, userCoords.lng], 14, { animate: false })
+    } else {
       map.flyTo([userCoords.lat, userCoords.lng], 14, { duration: 0.8 })
-      onLocate?.()
     }
   }
 
@@ -64,10 +75,18 @@ function FlyToStation({ station }: { station: Station | null }) {
       prevIdRef.current = station.id
       const currentZoom = map.getZoom()
       const targetZoom = currentZoom < 14 ? 14 : currentZoom
-      map.flyTo([station.lat, station.lng], targetZoom, {
-        duration: 0.8,
-        easeLinearity: 0.25,
-      })
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+      if (prefersReducedMotion) {
+        map.setView([station.lat, station.lng], targetZoom, { animate: false })
+      } else {
+        map.flyTo([station.lat, station.lng], targetZoom, {
+          duration: 0.8,
+          easeLinearity: 0.25,
+        })
+      }
     }
   }, [station, map])
 
@@ -85,6 +104,7 @@ interface MapViewProps {
   targetZoom?: number
   showRadius?: boolean
   userCoords?: Coordinates | null
+  isExactLocation?: boolean
   loadingLocation?: boolean
   permissionDenied?: boolean
   onRetryLocation?: () => void
@@ -98,17 +118,19 @@ export function MapView({
   radiusKm,
   fuelType,
   selectedStationId,
-  theme,
   flyCounter,
   targetZoom,
   showRadius = true,
   userCoords,
+  isExactLocation = true,
   loadingLocation = false,
   permissionDenied = false,
   onRetryLocation,
   onLocateMe,
   onSelectStation,
 }: MapViewProps) {
+  const validatedRadiusKm = clampRadius(radiusKm)
+
   // Rango de precios del mercado actual (contexto para colorear marcadores).
   const marketRange = useMemo(() => {
     const prices = stations
@@ -127,13 +149,11 @@ export function MapView({
   )
 
   const tileUrl = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
-
   const tileAttribution =
     '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> colaboradores'
 
   return (
     <MapContainer
-      key={theme}
       center={[center.lat, center.lng]}
       zoom={targetZoom ?? 6}
       minZoom={4}
@@ -157,8 +177,8 @@ export function MapView({
 
       <FlyToStation station={selectedStation} />
 
-      {showRadius && radiusKm > 0 ? (
-        <RadiusCircle center={[center.lat, center.lng]} radiusKm={radiusKm} />
+      {showRadius && validatedRadiusKm > 0 ? (
+        <RadiusCircle center={[center.lat, center.lng]} radiusKm={validatedRadiusKm} />
       ) : null}
 
       {userCoords ? (
@@ -169,7 +189,7 @@ export function MapView({
         >
           <Popup>
             <div className="text-xs font-bold text-ink dark:text-white">
-              📍 Tu ubicación actual
+              {isExactLocation ? 'Tu ubicación actual' : 'Ubicación aproximada (red)'}
             </div>
           </Popup>
         </Marker>

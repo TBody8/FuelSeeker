@@ -14,7 +14,7 @@
   --color-surface-2: #eef1f6;
   --color-ink: #0f172a;
   --color-ink-soft: #475569;
-  --color-ink-faint: #94a3b8;
+  --color-ink-faint: #526071;
   --color-line: #e2e8f0;
   --color-line-strong: #cbd5e1;
   --color-accent: #059669;
@@ -39,9 +39,11 @@
   --z-base: 0;
   --z-raised: 10;
   --z-overlay: 20;
-  --z-drawer: 30;
-  --z-modal: 40;
-  --z-toast: 50;
+  --z-leaflet-control: 1000;
+  --z-drawer: 1200;
+  --z-modal: 1300;
+  --z-toast: 1400;
+  --z-splash: 2000;
 }
 
 @keyframes shimmer {
@@ -93,6 +95,32 @@
     color: #e2e8f0;
   }
 
+  :root {
+    --color-ink-faint: #526071;
+  }
+
+  .dark {
+    --color-ink-faint: #94a3b8;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled),
+  input[type="range"]:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  label[for] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"],
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+
   h1,
   h2,
   h3,
@@ -116,7 +144,9 @@
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
   }
 }
@@ -189,7 +219,7 @@
 
 .dark .leaflet-control-attribution {
   background: rgb(11 18 32 / 0.8) !important;
-  color: #64748b;
+  color: #94a3b8;
 }
 
 .leaflet-popup-content-wrapper {

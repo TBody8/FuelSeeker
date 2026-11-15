@@ -15,16 +15,18 @@ export function Header({ theme, onToggleTheme, onOpenDrawer }: HeaderProps) {
         <button
           type="button"
           onClick={onOpenDrawer}
-          aria-label="Abrir panel de búsqueda"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-ink-soft transition-colors duration-200 hover:text-accent md:hidden dark:border-slate-700 dark:text-slate-300"
+          aria-label="Abrir panel de búsqueda de gasolineras"
+          className="inline-flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 text-ink-soft transition-colors duration-200 hover:text-accent md:hidden dark:border-slate-700 dark:text-slate-300"
         >
-          <Menu size={18} />
+          <Menu size={18} aria-hidden="true" />
         </button>
 
         <div className="flex items-center gap-2">
           <img
             src="/favicon.svg"
             alt="FuelSeeker logo"
+            width={32}
+            height={32}
             className="h-8 w-8 rounded-xl shadow-sm"
           />
           <div className="leading-tight">
@@ -43,8 +45,7 @@ export function Header({ theme, onToggleTheme, onOpenDrawer }: HeaderProps) {
             className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs"
           >
             <RefreshCw size={11} className="text-accent" aria-hidden="true" />
-            <span className="sm:hidden font-semibold">30 min</span>
-            <span className="hidden sm:inline">Se actualiza cada 30 min</span>
+            <span className="font-semibold">Oficial MITECO</span>
           </Badge>
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
         </div>

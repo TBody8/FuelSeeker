@@ -75,7 +75,7 @@ export function StationCluster({
           ? station.priceGasoline95
           : station.priceDieselA
 
-      const affiliation = getStationAffiliation(station.brand, station.address)
+      const affiliation = getStationAffiliation(station.brand, station.address, station.id, station.priceSource)
 
       const formattedPrice =
         price !== null ? `${price.toFixed(3).replace('.', ',')} €` : '—'
@@ -98,7 +98,7 @@ export function StationCluster({
                   affiliation.type === 'costco'
                     ? 'rgba(5,150,105,0.18);color:#059669;'
                     : 'rgba(217,119,6,0.18);color:#d97706;'
-                }padding:2px 6px;border-radius:4px;margin-bottom:4px;">💳 ${escapeHtml(affiliation.badgeText)}</span>`
+                }padding:2px 6px;border-radius:4px;margin-bottom:4px;">${escapeHtml(affiliation.badgeText)}</span>`
               : ''
           }
           <div style="font-weight:700;font-size:13px;">${escapeHtml(station.brand)}</div>
@@ -107,8 +107,8 @@ export function StationCluster({
           ${
             affiliation
               ? `<div style="font-size:10px;opacity:0.8;margin-top:2px;color:${
-                  affiliation.type === 'costco' ? '#059669;' : '#d97706;'
-                }">${escapeHtml(affiliation.note)}</div>`
+                  affiliation.type === 'costco' ? '#059669' : '#d97706'
+                };">${escapeHtml(affiliation.note)}</div>`
               : ''
           }
         </div>

@@ -1,80 +1,180 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   fetchStationsByProvince,
+  fetchStationsForProvinces,
   fetchStationsNationwide,
   getCachedStationsSync,
 } from '../services/stationsService'
 import type { Station } from '../types'
 
-interface StationsState {
+export interface UseStationsResult {
   stations: Station[]
   loading: boolean
   error: string | null
+  retry: () => void
+  updatedAt: number | null
+  isRevalidating: boolean
 }
 
-export function useStations(provinceId: number | null) {
-  const [state, setState] = useState<StationsState>(() => {
-    const cached = getCachedStationsSync(provinceId)
-    return {
-      stations: cached ? cached.data : [],
-      loading: cached ? !cached.isFresh : false,
-      error: null,
-    }
+const STALE_CHECK_INTERVAL_MS = 5 * 60 * 1000 // 5 minutos de intervalo para comprobación periódica
+
+/**
+ * Hook para la carga y gestión reactiva de estaciones de servicio.
+ *
+ * Contrato de integración:
+ * - provinceId: ID oficial de la provincia o null para ámbito nacional.
+ * - enabled: permite diferir o pausar la carga inicial (ej. coordinado con App).
+ * - adjacentProvinceIds: IDs de provincias limítrofes para búsquedas transfronterizas.
+ */
+export function useStations(
+  provinceId: number | null,
+  enabled: boolean = true,
+  adjacentProvinceIds?: number[],
+): UseStationsResult {
+  const adjacentKey = adjacentProvinceIds ? [...adjacentProvinceIds].sort().join(',') : ''
+
+  const initialCached = useMemo(() => {
+    if (!enabled) return null
+    const adjacentIds = adjacentKey ? adjacentKey.split(',').map(Number) : undefined
+    return getCachedStationsSync(provinceId, adjacentIds)
+  }, [provinceId, adjacentKey, enabled])
+
+  const [stations, setStations] = useState<Station[]>(() => initialCached?.data ?? [])
+  const [loading, setLoading] = useState<boolean>(() => {
+    if (!enabled) return false
+    return initialCached ? !initialCached.isFresh : true
   })
+  const [isRevalidating, setIsRevalidating] = useState<boolean>(() => {
+    if (!enabled) return false
+    return initialCached ? !initialCached.isFresh : false
+  })
+  const [error, setError] = useState<string | null>(null)
+  const [updatedAt, setUpdatedAt] = useState<number | null>(
+    () => initialCached?.timestamp ?? null,
+  )
+  const [reloadTrigger, setReloadTrigger] = useState(0)
+  const forceRefreshRef = useRef(false)
 
-  const [lastLoadedProvince, setLastLoadedProvince] = useState<number | null | undefined>(undefined)
-
+  // Carga de datos principal con Stale-While-Revalidate
   useEffect(() => {
-    if (provinceId === lastLoadedProvince) return
-
-    const cached = getCachedStationsSync(provinceId)
-    if (cached) {
-      setState({
-        stations: cached.data,
-        loading: !cached.isFresh,
-        error: null,
-      })
-    } else {
-      setState({
-        stations: [],
-        loading: true,
-        error: null,
-      })
+    if (!enabled) {
+      setLoading(false)
+      setIsRevalidating(false)
+      return
     }
 
     let cancelled = false
+    const adjacentIds = adjacentKey ? adjacentKey.split(',').map(Number) : []
+    const forceRefresh = forceRefreshRef.current
+    forceRefreshRef.current = false
+    const cached = getCachedStationsSync(provinceId, adjacentIds)
 
-    const handleBackgroundUpdate = (freshStations: Station[]) => {
-      if (cancelled) return
-      setState({ stations: freshStations, loading: false, error: null })
-      setLastLoadedProvince(provinceId)
+    if (cached) {
+      setStations(cached.data)
+      setUpdatedAt(cached.timestamp)
+      if (cached.isFresh && !forceRefresh) {
+        setLoading(false)
+        setIsRevalidating(false)
+        setError(null)
+        return
+      }
+      // Datos stale: mostramos lo que tenemos pero revalidamos en fondo
+      setLoading(false)
+      setIsRevalidating(true)
+    } else {
+      // Sin caché: estado de carga inicial completo
+      setStations([])
+      setLoading(true)
+      setIsRevalidating(false)
+      setError(null)
     }
 
-    const promise =
-      provinceId === null
-        ? fetchStationsNationwide()
-        : fetchStationsByProvince(provinceId, handleBackgroundUpdate)
+    const loadPromise = async () => {
+      if (provinceId === null) {
+        return fetchStationsNationwide({ forceRefresh })
+      }
+      if (adjacentIds.length > 0) {
+        const provinceList = Array.from(new Set([provinceId, ...adjacentIds]))
+        return fetchStationsForProvinces(provinceList, undefined, { forceRefresh })
+      }
+      return fetchStationsByProvince(provinceId, undefined, { forceRefresh })
+    }
 
-    void promise
-      .then((stations) => {
+    loadPromise()
+      .then((freshStations) => {
         if (cancelled) return
-        setState({ stations, loading: false, error: null })
-        setLastLoadedProvince(provinceId)
+        setStations(freshStations)
+        setLoading(false)
+        setIsRevalidating(false)
+        setError(null)
+        setUpdatedAt(Date.now())
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         if (cancelled) return
-        // Si ya teníamos estaciones cacheadas, no borramos la pantalla
-        setState((prev) => ({
-          ...prev,
-          loading: false,
-          error: prev.stations.length === 0 ? 'No se pudieron cargar las estaciones de servicio.' : null,
-        }))
+        setLoading(false)
+        setIsRevalidating(false)
+        // Errores no disfrazados: se exponen de forma transparente
+        const message =
+          err instanceof Error && err.message
+            ? err.message
+            : 'No se pudieron actualizar los precios oficiales de las estaciones.'
+        setError(message)
       })
 
     return () => {
       cancelled = true
     }
-  }, [provinceId, lastLoadedProvince])
+  }, [provinceId, adjacentKey, enabled, reloadTrigger])
 
-  return state
+  // Refresco periódico y revalidación al recuperar el foco de ventana o visibilidad
+  useEffect(() => {
+    if (!enabled) return
+
+    const adjacentIds = adjacentKey ? adjacentKey.split(',').map(Number) : []
+
+    const checkAndRefresh = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        return
+      }
+      const cached = getCachedStationsSync(provinceId, adjacentIds)
+      if (!cached || !cached.isFresh) {
+        setReloadTrigger((prev) => prev + 1)
+      }
+    }
+
+    const onFocus = () => {
+      checkAndRefresh()
+    }
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        checkAndRefresh()
+      }
+    }
+
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    const intervalTimer = setInterval(checkAndRefresh, STALE_CHECK_INTERVAL_MS)
+
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      clearInterval(intervalTimer)
+    }
+  }, [provinceId, adjacentKey, enabled])
+
+  const retry = useCallback(() => {
+    setError(null)
+    forceRefreshRef.current = true
+    setReloadTrigger((prev) => prev + 1)
+  }, [])
+
+  return {
+    stations,
+    loading,
+    error,
+    retry,
+    updatedAt,
+    isRevalidating,
+  }
 }

@@ -1,0 +1,8 @@
+node_modules
+dist
+.git
+.opencode
+Skills_Section
+tests
+*.log
+data/*.tmp
