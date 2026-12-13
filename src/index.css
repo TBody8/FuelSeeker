@@ -100,7 +100,14 @@
   }
 
   .dark {
+    --color-canvas: #0b1220;
+    --color-surface: #0f172a;
+    --color-surface-2: #1e293b;
+    --color-ink: #e2e8f0;
+    --color-ink-soft: #cbd5e1;
     --color-ink-faint: #94a3b8;
+    --color-line: #334155;
+    --color-line-strong: #475569;
   }
 
   button:not(:disabled),
@@ -157,17 +164,17 @@
 }
 
 @utility glass {
-  background: rgb(255 255 255 / 0.72);
+  background: rgb(255 255 255 / 0.9);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgb(15 23 42 / 0.08);
+  border: 1px solid rgb(15 23 42 / 0.1);
   box-shadow: var(--shadow-soft);
 }
 
 .dark .glass {
-  background: rgb(15 23 42 / 0.7);
-  border-color: rgb(148 163 184 / 0.16);
-  box-shadow: 0 18px 50px -16px rgb(0 0 0 / 0.5);
+  background: rgb(15 23 42 / 0.88);
+  border-color: rgb(148 163 184 / 0.18);
+  box-shadow: 0 18px 50px -16px rgb(0 0 0 / 0.55);
 }
 
 @utility skeleton {
@@ -246,45 +253,6 @@
   background: #16213a !important;
   color: #e2e8f0 !important;
   border-color: rgb(148 163 184 / 0.2) !important;
-}
-
-/* Marker cluster: colores de marca */
-.marker-cluster-small,
-.marker-cluster-medium,
-.marker-cluster-large {
-  background-color: transparent;
-}
-
-.marker-cluster-small div,
-.marker-cluster-medium div,
-.marker-cluster-large div {
-  background: var(--color-accent);
-  color: #ffffff;
-  border: 2px solid #ffffff;
-  border-radius: 50%;
-  font-family: var(--font-display);
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.marker-cluster-small div {
-  background: rgb(5 150 105 / 0.9);
-  width: 32px;
-  height: 32px;
-}
-
-.marker-cluster-medium div {
-  background: rgb(4 120 87 / 0.95);
-  width: 40px;
-  height: 40px;
-}
-
-.marker-cluster-large div {
-  background: rgb(15 23 42 / 0.95);
-  width: 48px;
-  height: 48px;
 }
 
 /* Scrollbars sutiles */

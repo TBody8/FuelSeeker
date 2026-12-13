@@ -5,4 +5,4 @@ nixPkgs = ["nodejs_22", "npm-10_x"]
 cmds = ["npm run build"]
 
 [start]
-cmd = "npm run preview -- --host 0.0.0.0 --port 3000"
+cmd = "npm start"

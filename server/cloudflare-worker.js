@@ -1,7 +1,8 @@
 import seed from '../data/costco-prices.json' with { type: 'json' }
 import { FEED_KEY, madridParts, shouldRunScheduled, synchronizeFeed } from './costco-feed.js'
 
-const MITECO_BASE = 'https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes'
+import { MITECO_BASE, MITECO_PATH_RE } from './shared.js'
+
 const CACHE_TTL_SECONDS = 900 // 15 minutos (MITECO actualiza precios cada 30 min)
 
 export default {
@@ -27,7 +28,7 @@ export default {
       }
     })())
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     // Manejar preflight OPTIONS para CORS
     if (request.method === 'OPTIONS') {
       return new Response(null, {
@@ -72,10 +73,10 @@ export default {
       })
     }
 
-    // Extrae la ruta relativa tras /api/...
+    // Validar ruta contra allowlist case-insensitive (bloquea listado nacional y path traversal)
     const targetPath = url.pathname.replace(/^\/api\/?/, '')
     const normalizedPath = targetPath.replace(/^\/+|\/+$/g, '')
-    if (normalizedPath === 'EstacionesTerrestres') {
+    if (/^estacionesterrestres$/i.test(normalizedPath)) {
       return new Response(
         JSON.stringify({ error: 'Endpoint nacional completo bloqueado. Filtra por provincia o municipio.' }),
         {
@@ -86,6 +87,15 @@ export default {
           },
         },
       )
+    }
+    if (!MITECO_PATH_RE.test(url.pathname)) {
+      return new Response(JSON.stringify({ error: 'Endpoint no disponible.' }), {
+        status: 404,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Content-Type': 'application/json',
+        },
+      })
     }
 
     const targetUrl = `${MITECO_BASE}/${targetPath}${url.search}`
@@ -140,13 +150,15 @@ export default {
 
       // Guardar en la caché Edge de Cloudflare (solo peticiones GET)
       if (request.method === 'GET') {
-        await cache.put(request, response.clone())
+        const putPromise = cache.put(request, response.clone())
+        if (ctx?.waitUntil) ctx.waitUntil(putPromise)
+        else await putPromise
       }
 
       return response
-    } catch (err) {
+    } catch {
       return new Response(
-        JSON.stringify({ error: 'Error conectando con la API del Ministerio', details: String(err) }),
+        JSON.stringify({ error: 'Error conectando con la API del Ministerio' }),
         {
           status: 502,
           headers: {

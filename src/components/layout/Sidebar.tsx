@@ -1,5 +1,6 @@
-import { AlertCircle, RotateCcw, Sparkles, TrendingDown, Trophy } from 'lucide-react'
+import { AlertCircle, ArrowDownNarrowWide, Navigation, RotateCcw, Sparkles, TrendingDown, Trophy } from 'lucide-react'
 import type { FuelType, Municipality, Province, Station } from '../../types'
+import type { StationSortMode } from '../../hooks/useNearbyStations'
 import { FuelTypeSelector } from '../controls/FuelTypeSelector'
 import { LocationSelector } from '../controls/LocationSelector'
 import { StationList } from '../stations/StationList'
@@ -17,6 +18,8 @@ interface SidebarProps {
   onMunicipalityChange: (municipalityId: number | null) => void
   fuelType: FuelType
   onFuelTypeChange: (fuelType: FuelType) => void
+  sortBy?: StationSortMode
+  onSortByChange?: (mode: StationSortMode) => void
   stationsLoading: boolean
   stationsError: string | null
   sortedNearby: Station[]
@@ -44,6 +47,8 @@ export function Sidebar({
   onMunicipalityChange,
   fuelType,
   onFuelTypeChange,
+  sortBy = 'price',
+  onSortByChange,
   stationsLoading,
   stationsError,
   sortedNearby,
@@ -106,19 +111,19 @@ export function Sidebar({
         )}
       </div>
 
-      <div className="shrink-0 border-b border-slate-200/60 px-3 py-1.5 dark:border-slate-800">
-        <p className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft dark:text-slate-300">
+      <div className="shrink-0 flex items-center justify-between gap-2 border-b border-slate-200/60 px-3 py-1.5 dark:border-slate-800">
+        <p className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-ink-soft dark:text-slate-300">
           {isNationwide ? (
             <>
-              <Trophy size={13} className="text-amber-500" aria-hidden="true" />
-              <span>Top 5 más baratas ({fuelType === 'gasoline95' ? 'Gasolina 95' : 'Gasóleo A'})</span>
+              <Trophy size={13} className="shrink-0 text-amber-500" aria-hidden="true" />
+              <span className="truncate">Top 5 más baratas ({fuelType === 'gasoline95' ? 'Gasolina 95' : 'Gasóleo A'})</span>
             </>
           ) : (
             <>
-              <TrendingDown size={13} className="text-accent" aria-hidden="true" />
+              <TrendingDown size={13} className="shrink-0 text-accent" aria-hidden="true" />
               {count > 0 ? (
-                <span>
-                  {count} {count === 1 ? 'gasolinera' : 'gasolineras'} {isUserNearby ? 'cerca de ti' : currentProvinceName ? `en ${currentProvinceName}` : ''} · de más barata a más cara
+                <span className="truncate">
+                  {count} {count === 1 ? 'gasolinera' : 'gasolineras'} {isUserNearby ? 'cerca de ti' : currentProvinceName ? `en ${currentProvinceName}` : ''}
                 </span>
               ) : (
                 <span>Sin resultados en el radio seleccionado</span>
@@ -126,6 +131,37 @@ export function Sidebar({
             </>
           )}
         </p>
+
+        {!isNationwide && count > 1 && onSortByChange && (
+          <div className="flex shrink-0 items-center rounded-lg bg-slate-100 p-0.5 text-xs dark:bg-slate-800" role="group" aria-label="Ordenar gasolineras">
+            <button
+              type="button"
+              onClick={() => onSortByChange('price')}
+              aria-pressed={sortBy === 'price'}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+                sortBy === 'price'
+                  ? 'bg-white text-emerald-700 shadow-xs dark:bg-slate-700 dark:text-emerald-300'
+                  : 'text-ink-soft hover:text-ink dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              <ArrowDownNarrowWide size={11} aria-hidden="true" />
+              Precio
+            </button>
+            <button
+              type="button"
+              onClick={() => onSortByChange('distance')}
+              aria-pressed={sortBy === 'distance'}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors ${
+                sortBy === 'distance'
+                  ? 'bg-white text-emerald-700 shadow-xs dark:bg-slate-700 dark:text-emerald-300'
+                  : 'text-ink-soft hover:text-ink dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
+            >
+              <Navigation size={11} aria-hidden="true" />
+              Cercanía
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-2">

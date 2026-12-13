@@ -2,6 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CostcoFeed } from '../../server/costco-feed.js'
 import { validateCostcoFeed } from '../services/costcoService'
 
+const madridClockFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Madrid',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
 export function useCostcoPrices() {
   const [data, setData] = useState<CostcoFeed | null>(null)
   const [loading, setLoading] = useState(true)
@@ -33,12 +43,13 @@ export function useCostcoPrices() {
     void load()
     let refreshSlot = ''
     const timer = window.setInterval(() => {
-      const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-      }).formatToParts().map((p) => [p.type, p.value]))
+      const parts = Object.fromEntries(
+        madridClockFormatter.formatToParts().map((p) => [p.type, p.value]),
+      )
       const slot = `${parts.year}-${parts.month}-${parts.day}`
-      if (parts.hour === '23' && Number(parts.minute) >= 2 && refreshSlot !== slot) {
+      const hour = Number(parts.hour)
+      const minute = Number(parts.minute)
+      if ((hour > 23 || (hour === 23 && minute >= 2)) && refreshSlot !== slot) {
         refreshSlot = slot
         void load()
       }

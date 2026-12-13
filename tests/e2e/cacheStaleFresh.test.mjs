@@ -20,12 +20,12 @@ test('Cache Stale-While-Revalidate: muestra stale 1,111, actualiza a 1,999 y gas
   try {
     const staleTimestamp = Date.now() - 30 * 60 * 1000 // 30 minutos (> CACHE_FRESH_MS)
     const stalePayload = {
-      version: 'v2',
+      version: 'member-v3',
       timestamp: staleTimestamp,
       data: [MOCK_CACHED_STATION_STALE],
     }
     const staleEmptyAdjacent = {
-      version: 'v2',
+      version: 'member-v3',
       timestamp: staleTimestamp,
       data: [],
     }
@@ -36,8 +36,8 @@ test('Cache Stale-While-Revalidate: muestra stale 1,111, actualiza a 1,999 y gas
         if (!sessionStorage.getItem('__seeded_once')) {
           sessionStorage.setItem('__seeded_once', '1')
           localStorage.setItem('gasolineras_user_province', '28')
-          localStorage.setItem('gasolineras:v2:prov_28', JSON.stringify(payload))
-          localStorage.setItem('gasolineras:v2:prov_45', JSON.stringify(emptyAdj))
+          localStorage.setItem('gasolineras:member-v3:prov_28', JSON.stringify(payload))
+          localStorage.setItem('gasolineras:member-v3:prov_45', JSON.stringify(emptyAdj))
           localStorage.setItem('gasolineras:theme', 'dark')
         }
       },

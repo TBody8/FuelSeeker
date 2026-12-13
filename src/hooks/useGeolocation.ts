@@ -126,8 +126,12 @@ export function useGeolocation(): UseGeolocationResult {
       )
     }
 
-    const onHighAccuracyError = () => {
+    const onHighAccuracyError = (err: GeolocationPositionError) => {
       if (requestIdRef.current !== reqId) return
+      if (err.code === err.PERMISSION_DENIED) {
+        void tryIpFallback(true, 'Permiso de ubicación denegado.')
+        return
+      }
       // Intento secundario con menor precisión (triangulación WiFi/móvil)
       navigator.geolocation.getCurrentPosition(
         onExactSuccess,

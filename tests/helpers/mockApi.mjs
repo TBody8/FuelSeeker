@@ -17,6 +17,81 @@ export async function setupDeterministicApiMock(page, options = {}) {
   await page.route('**/api/**', async (route) => {
     const url = route.request().url()
 
+    // 0. Endpoints precalculados y caché compartida del servidor
+    if (url.includes('/api/national-averages')) {
+      if (nationalStatus !== 200) {
+        return route.fulfill({
+          status: nationalStatus,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Service Unavailable' }),
+        })
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          schemaVersion: 1,
+          source: 'MITECO',
+          updatedAt: new Date().toISOString(),
+          lastAttemptAt: new Date().toISOString(),
+          lastScheduledDate: '2026-01-01',
+          lastError: null,
+          missingDates: [],
+          periods: {
+            '1y': [
+              { date: '01-01-2026', avgGasoline95: 1.512, avgDieselA: 1.438, stationCount: 10000 },
+              { date: '01-12-2025', avgGasoline95: 1.525, avgDieselA: 1.445, stationCount: 10000 },
+            ],
+            '5y': [
+              { date: '01-01-2026', avgGasoline95: 1.512, avgDieselA: 1.438, stationCount: 10000 },
+              { date: '01-01-2022', avgGasoline95: 1.49, avgDieselA: 1.39, stationCount: 10000 },
+            ],
+          },
+        }),
+      })
+    }
+
+    if (url.includes('/api/costco-prices')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          schemaVersion: 1,
+          channel: 'costco_gasolineras',
+          checkedAt: new Date().toISOString(),
+          lastAttemptAt: new Date().toISOString(),
+          lastScheduledDate: '2026-01-01',
+          lastError: null,
+          historyComplete: true,
+          records: [],
+          rejected: [],
+        }),
+      })
+    }
+
+    if (url.includes('/api/station-history')) {
+      if (historicalStatus !== 200) {
+        return route.fulfill({
+          status: historicalStatus,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Service Unavailable' }),
+        })
+      }
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            { date: '01-01-2026', priceGasoline95: 1.48, priceDieselA: 1.41 },
+            { date: '15-12-2025', priceGasoline95: 1.5, priceDieselA: 1.43 },
+          ],
+          done: 26,
+          total: 26,
+          missingDates: [],
+        }),
+      })
+    }
+
     // 1. Listado Provincias
     if (url.includes('/Listados/Provincias')) {
       return route.fulfill({

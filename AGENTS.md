@@ -332,33 +332,14 @@ relativo y el precio dentro. El color se calcula con el `marketRange` actual
 ## 9. Estado: COMPLETADO, pendientes y código muerto
 
 ### ✅ Completado y verificado
-- Build (`tsc -b && vite build`) OK. Lint (oxlint) limpio.
-- Proxy de Vite verificado contra los 3 endpoints críticos (provincias, estaciones
-  por provincia, snapshot histórico por provincia).
-- Code-splitting, cache, dark mode, responsive, clustering: implementados.
+- Build (`tsc -b && vite build` con `strict: true`) OK. Lint (`oxlint`) limpio.
+- Suite unitaria (`npm run test:unit`, Node test runner) y helpers E2E Playwright (`tests/`).
+- Servidor Node de producción (`server/app.js` + `Dockerfile` + `nixpacks.toml`): sirve `dist/`, proxy MITECO con allowlist + caché LRU + rate-limit, `/api/health`, `/api/costco-prices` y `/api/national-averages` con caché en memoria pre-comprimida y `ETag`/`304`, y caché compartida por provincia en `/api/station-history`.
+- Code-splitting, SWR con `AbortController`, modo oscuro en mapa (tiles de OSM con filtro atenuado en oscuro), horarios + enlace Google Maps en popup, ordenación Precio/Cercanía, paginación y accesibilidad WCAG 2.1.
 
-### ⚠️ Código muerto (NO usado, candidato a eliminar o integrar)
-| Archivo | Estado | Sugerencia |
-|---|---|---|
-| `src/hooks/useDebounce.ts` | Definido pero nunca importado | El `RadiusSlider` cambia el estado directamente; si se quiere debounce, usarlo en `App` sobre `radiusKm`. |
-| `src/components/map/StationMarker.tsx` | No usado (el renderizado usa `StationCluster` con `L.marker` directo) | Eliminar o reutilizar en popups. |
-| `src/components/ui/GlassCard.tsx` | No usado | El glassmorphism se aplica con la utilidad `glass` en CSS. Eliminar. |
-| `src/components/ui/LoadingSpinner.tsx` | No usado | Los estados de carga usan skeletons. Eliminar. |
-| `src/utils/format.ts` → `formatDateShort`, `formatDateChart`, `toLocaleNumber` | Pueden no usarse | Verificar antes de eliminar. |
-
-> Si un LLM las borra, que confirme con `grep` que no se importan en ningún sitio.
-
-### 🔧 Pendiente para producción (fuera del alcance actual)
-1. **Proxy de producción**: la API del MITECO no envía CORS. Necesario un proxy
-   propio (Cloudflare Worker / Vercel Function / Express) que replique
-   `vite.config.ts` (`/api/*` → `https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/*`).
-   Documentado en `README.md`.
-2. **Optimizaciones opcionales**:
-   - Mostrar el *punto del usuario* (marcador azul propio) sobre el mapa.
-   - Paginación/virtualización de la lista cuando el radio es muy amplio
-     (hoy ya se limita el radio a 50 km y se exige precio).
-   - Tests (no hay framework de tests configurado: ni Vitest ni Testing Library).
-   - `npm audit` ya reporta 0 vulnerabilidades en las dependencias instaladas.
+### 🔧 Notas de mantenimiento
+- `server/cloudflare-worker.js` se conserva como alternativa ligera endurecida (allowlist case-insensitive), aunque el despliegue principal es `server/app.js` vía Docker/Dokploy.
+- `src/services/historicalService.ts` conserva utilidades solo para tests unitarios legacy (`tests/unit/costcoHistory.test.mjs`); producción usa `src/services/stationHistoryService.ts`.
 
 ### 🧹 Limpieza general
 - `Skills_Section/` es un repositorio de *skills de referencia* (Matt Pocock) que se

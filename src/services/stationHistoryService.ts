@@ -51,3 +51,33 @@ export async function fetchSharedStationHistory(
   }
   throw new Error('La preparación del histórico está tardando demasiado. Puedes volver a intentarlo.')
 }
+
+const madridDateFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Madrid',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+})
+
+function todayMadridApiDate(): string {
+  const parts = Object.fromEntries(
+    madridDateFormatter.formatToParts(new Date()).map((p) => [p.type, p.value]),
+  )
+  return `${parts.day}-${parts.month}-${parts.year}`
+}
+
+export function withCurrentStationPrice(
+  points: HistoricalStationPoint[],
+  station: Station,
+): HistoricalStationPoint[] {
+  const todayStr = todayMadridApiDate()
+  const filtered = points.filter((p) => p.date !== todayStr)
+  return [
+    ...filtered,
+    {
+      date: todayStr,
+      priceGasoline95: station.priceGasoline95,
+      priceDieselA: station.priceDieselA,
+    },
+  ]
+}

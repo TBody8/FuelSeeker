@@ -31,6 +31,10 @@ export function useTheme() {
     const root = document.documentElement
     root.classList.toggle('dark', theme === 'dark')
     root.style.colorScheme = theme
+    const metaTheme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    if (metaTheme) {
+      metaTheme.content = theme === 'dark' ? '#0b1220' : '#f4f6fa'
+    }
 
     try {
       localStorage.setItem(THEME_KEY, theme)

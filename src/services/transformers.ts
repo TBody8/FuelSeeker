@@ -134,33 +134,3 @@ export function transformStations(rawList: RawStation[]): Station[] {
   if (!Array.isArray(rawList)) return []
   return rawList.map(transformStation).filter(isValidStation)
 }
-
-// Reasigna el precio según el producto consultado cuando la respuesta viene
-// de un endpoint filtrado por producto ("PrecioProducto").
-export function transformProductStation(
-  raw: RawStation,
-  product:
-    | 'Gasolina 95 E5'
-    | 'Gasoleo A',
-): Station {
-  const station = transformStation(raw)
-  const price = parsePrice(raw['PrecioProducto'])
-  if (product === 'Gasolina 95 E5') {
-    station.priceGasoline95 = price
-    station.priceDieselA = station.priceDieselA ?? price
-  } else {
-    station.priceDieselA = price
-    station.priceGasoline95 = station.priceGasoline95 ?? price
-  }
-  return station
-}
-
-export function transformProductStations(
-  rawList: RawStation[],
-  product: 'Gasolina 95 E5' | 'Gasoleo A',
-): Station[] {
-  if (!Array.isArray(rawList)) return []
-  return rawList
-    .map((r) => transformProductStation(r, product))
-    .filter(isValidStation)
-}

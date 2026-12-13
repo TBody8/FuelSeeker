@@ -48,6 +48,6 @@ export function buildStationIcon({
     className: '',
     iconSize: selected ? [68, 40] : [62, 34],
     iconAnchor: selected ? [34, 20] : [31, 17],
-    popupAnchor: [0, -selected ? 20 : 17],
+    popupAnchor: [0, selected ? -20 : -17],
   })
 }

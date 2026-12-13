@@ -58,6 +58,7 @@ export function NationalMobileModal({
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault()
         onCloseRef.current()
         return
       }
@@ -150,7 +151,7 @@ export function NationalMobileModal({
           error={error}
           warning={warning}
           onRetry={onRetry}
-          defaultExpanded={true}
+          embedded={true}
           period={period}
           onPeriodChange={onPeriodChange}
         />

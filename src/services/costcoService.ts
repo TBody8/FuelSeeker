@@ -14,13 +14,30 @@ export function validateCostcoFeed(value: unknown): asserts value is CostcoFeed 
   }
 }
 
+const madridDateFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Madrid',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+function isNewerRecord(
+  candidate: CostcoFeed['records'][number],
+  previous: CostcoFeed['records'][number] | undefined,
+): boolean {
+  if (!previous) return true
+  const candidateTs = Date.parse(candidate.publishedAt)
+  const previousTs = Date.parse(previous.publishedAt)
+  if (candidateTs !== previousTs) return candidateTs > previousTs
+  return candidate.messageId > previous.messageId
+}
+
 export function applyCostcoFeed(stations: Station[], feed: CostcoFeed | null): Station[] {
   if (!feed) return stations
   const latest = new Map<string, CostcoFeed['records'][number]>()
   for (const record of feed.records) {
     const previous = latest.get(record.stationId)
-    if (!previous || record.publishedAt > previous.publishedAt ||
-        (record.publishedAt === previous.publishedAt && record.messageId > previous.messageId)) {
+    if (isNewerRecord(record, previous)) {
       latest.set(record.stationId, record)
     }
   }
@@ -37,15 +54,11 @@ export function applyCostcoFeed(stations: Station[], feed: CostcoFeed | null): S
 
 export function costcoDailyHistory(feed: CostcoFeed | null, stationId: string): HistoricalStationPoint[] {
   const daily = new Map<string, CostcoFeed['records'][number]>()
-  const dateFormatter = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
-  })
   for (const record of feed?.records ?? []) {
     if (record.stationId !== stationId) continue
-    const date = dateFormatter.format(new Date(record.publishedAt))
+    const date = madridDateFormatter.format(new Date(record.publishedAt))
     const previous = daily.get(date)
-    if (!previous || record.publishedAt > previous.publishedAt ||
-        (record.publishedAt === previous.publishedAt && record.messageId > previous.messageId)) {
+    if (isNewerRecord(record, previous)) {
       daily.set(date, record)
     }
   }

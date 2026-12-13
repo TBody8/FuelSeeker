@@ -1,5 +1,5 @@
-import { useRef } from 'react'
-import { AlertCircle, PackageSearch, RotateCcw } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { AlertCircle, ChevronDown, PackageSearch, RotateCcw } from 'lucide-react'
 import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
 import type { FuelType, Station } from '../../types'
@@ -22,6 +22,8 @@ interface StationListProps {
   renderHistory: (station: Station) => React.ReactNode
 }
 
+const PAGE_SIZE = 30
+
 export function StationList({
   stations,
   loading,
@@ -35,6 +37,24 @@ export function StationList({
   renderHistory,
 }: StationListProps) {
   const listRef = useRef<HTMLUListElement>(null)
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
+
+  // Reiniciar paginación al cambiar el conjunto principal o combustible
+  useEffect(() => {
+    setVisibleCount(PAGE_SIZE)
+  }, [stations, fuelType])
+
+  // Si se selecciona una estación desde el mapa que está más allá del corte actual, expandir hasta incluirla
+  useEffect(() => {
+    if (!selectedId) return
+    const idx = stations.findIndex((s) => s.id === selectedId)
+    if (idx >= visibleCount) {
+      setVisibleCount(idx + PAGE_SIZE)
+    }
+  }, [selectedId, stations, visibleCount])
+
+  const visibleStations = stations.slice(0, visibleCount)
+  const remaining = stations.length - visibleStations.length
 
   useGSAP(
     () => {
@@ -140,8 +160,8 @@ export function StationList({
           )}
         </div>
       )}
-      <ul ref={listRef} className="space-y-2.5" aria-label="Lista de gasolineras ordenadas por precio">
-        {stations.map((station, index) => (
+      <ul ref={listRef} className="space-y-2.5" aria-label="Lista de gasolineras">
+        {visibleStations.map((station, index) => (
           <li key={station.id} className="station-item">
             <StationCard
               station={station}
@@ -160,6 +180,18 @@ export function StationList({
           </li>
         ))}
       </ul>
+      {remaining > 0 && (
+        <div className="mt-3 flex justify-center">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-ink-soft shadow-tight transition-colors hover:border-accent hover:text-accent dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-emerald-500 dark:hover:text-emerald-300"
+          >
+            <ChevronDown size={14} aria-hidden="true" />
+            <span>Mostrar {Math.min(remaining, PAGE_SIZE)} más ({remaining} restantes)</span>
+          </button>
+        </div>
+      )}
     </>
   )
 }

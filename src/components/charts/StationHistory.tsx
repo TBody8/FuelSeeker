@@ -1,7 +1,7 @@
 import type { Station } from '../../types'
 import { useHistoricalPrices } from '../../hooks/useHistoricalPrices'
 import { HistoricalChart } from '../charts/HistoricalChart'
-import { withCurrentStationPrice } from '../../services/historicalService'
+import { withCurrentStationPrice } from '../../services/stationHistoryService'
 import type { CostcoFeed } from '../../../server/costco-feed.js'
 import { costcoDailyHistory } from '../../services/costcoService'
 import { isCostcoStation } from '../../utils/costcoPricing'

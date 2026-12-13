@@ -155,11 +155,11 @@ export function HistoricalChart({
 
   return (
     <div ref={chartWrapperRef}>
-      <p className="mb-2 text-[11px] font-semibold text-ink-soft dark:text-slate-400">
-        Evolución del precio · {station.brand} · {station.municipality}
+      <p className="mb-2 text-xs font-semibold text-ink-soft dark:text-slate-400">
+        Evolución del precio en {station.brand} ({station.municipality})
         {isCostcoStation(station.brand, station.address, station.id) && (
-          <span className="ml-1.5 inline-flex items-center rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300">
-            {station.priceSource ? 'Socio · Telegram' : 'Socio estimado'}
+          <span className="ml-1.5 inline-flex items-center rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300">
+            {station.priceSource ? 'Socio Telegram' : 'Socio estimado'}
           </span>
         )}
       </p>
@@ -170,7 +170,11 @@ export function HistoricalChart({
       {warning && (
         <div role="status" className="mb-2 text-xs text-amber-800 dark:text-amber-200">
           {warning}
-          <button type="button" onClick={onRetry} className="ml-2 min-h-[44px] underline">Reintentar fechas pendientes</button>
+          {onRetry && (
+            <button type="button" onClick={onRetry} className="ml-2 min-h-[44px] underline">
+              Reintentar fechas pendientes
+            </button>
+          )}
         </div>
       )}
       <div className="h-44">

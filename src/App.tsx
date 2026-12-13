@@ -10,10 +10,11 @@ import { useTheme } from './hooks/useTheme'
 import { useGeolocation } from './hooks/useGeolocation'
 import { useLocations } from './hooks/useLocations'
 import { useStations } from './hooks/useStations'
-import { useNearbyStations } from './hooks/useNearbyStations'
+import { useNearbyStations, type StationSortMode } from './hooks/useNearbyStations'
 import { useNationalAverage } from './hooks/useNationalAverage'
 import { useCostcoPrices } from './hooks/useCostcoPrices'
 import { applyCostcoFeed } from './services/costcoService'
+import { getCachedStationsSync } from './services/stationsService'
 import type { FuelType, Station } from './types'
 import { clampRadius, DEFAULT_RADIUS_KM, PROVINCE_CENTERS } from './utils/constants'
 import { formatPriceCompact } from './utils/format'
@@ -82,6 +83,8 @@ export default function App() {
   }, [])
 
   const [selectedStationId, setSelectedStationId] = useState<string | null>(null)
+  const [selectionTick, setSelectionTick] = useState(0)
+  const [sortBy, setSortBy] = useState<StationSortMode>('price')
   const [mobileOpen, setMobileOpen] = useState(false)
   const [mobileNationalOpen, setMobileNationalOpen] = useState(false)
   const [flyCounter, setFlyCounter] = useState(0)
@@ -104,7 +107,7 @@ export default function App() {
   }, [])
 
   const isNationwide = locations.selectedProvince === null
-  const hasUserLocation = !geo.loading && !geo.permissionDenied && geo.coords !== null
+  const hasUserLocation = !geo.loading && geo.coords !== null
 
   // Provincia detectada como natal / más cercana a través del GPS
   const userHomeProvince = useMemo(() => {
@@ -124,7 +127,7 @@ export default function App() {
     }
     if (hasSavedPreference) return
     if (locations.selectedProvince !== null) return
-    if (geo.loading || geo.permissionDenied || !geo.coords) return
+    if (geo.loading || !geo.coords) return
     if (locations.provinces.length === 0) return
 
     const name = nearestProvinceName(geo.coords, PROVINCE_CENTERS)
@@ -163,16 +166,27 @@ export default function App() {
     return geo.coords ?? { lat: 40.4168, lng: -3.7038 }
   }, [isNationwide, isUserNearby, geo.coords, locations.provinces, locations.selectedProvince])
 
-  // Provincias limítrofes pertinentes para la búsqueda transfronteriza
+  // Provincias limítrofes pertinentes para la búsqueda transfronteriza (usa centroide del municipio si está en caché)
   const adjacentProvinceIds = useMemo(() => {
     if (locations.selectedProvince === null) return undefined
+    let centerForAdjacency = baseCenter
+    if (locations.selectedMunicipality !== null) {
+      const cachedPrimary = getCachedStationsSync(locations.selectedProvince)
+      if (cachedPrimary) {
+        const munStations = cachedPrimary.data.filter(
+          (st) => st.municipalityId === locations.selectedMunicipality,
+        )
+        const centroid = calculateStationsCentroid(munStations)
+        if (centroid) centerForAdjacency = centroid
+      }
+    }
     const adjacent = getAdjacentProvincesForSearch(
       locations.selectedProvince,
-      baseCenter,
+      centerForAdjacency,
       radiusKm,
     )
     return adjacent.length > 0 ? adjacent : undefined
-  }, [locations.selectedProvince, baseCenter, radiusKm])
+  }, [locations.selectedProvince, locations.selectedMunicipality, baseCenter, radiusKm])
 
   // Evitar carga nacional inicial mientras se resuelve la geolocalización
   const hasSavedProvincePref = useMemo(() => {
@@ -300,6 +314,7 @@ export default function App() {
   const handleSelectStation = useCallback(
     (station: Station) => {
       setSelectedStationId(station.id)
+      setSelectionTick((n) => n + 1)
       setMobileOpen(false)
     },
     [],
@@ -323,6 +338,7 @@ export default function App() {
     radiusKm,
     fuelType,
     isNationwide,
+    sortBy,
   )
 
   const [nationalPeriod, setNationalPeriod] = useState<'1y' | '5y'>('1y')
@@ -364,6 +380,8 @@ export default function App() {
       onMunicipalityChange={handleMunicipalityChange}
       fuelType={fuelType}
       onFuelTypeChange={setFuelType}
+      sortBy={sortBy}
+      onSortByChange={setSortBy}
       stationsLoading={loading}
       stationsError={error}
       sortedNearby={nearby.sorted}
@@ -392,14 +410,15 @@ export default function App() {
         <button
           type="button"
           onClick={() => setMobileNationalOpen(true)}
+          aria-label="Abrir gráfico de medias nacionales de España"
           className="flex min-h-[44px] w-full items-center justify-between gap-2 px-2.5 py-0.5 text-left"
         >
           <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-ink dark:text-white">
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-              <Activity size={13} />
+              <Activity size={13} aria-hidden="true" />
             </span>
             <span>Medias España</span>
-            <ChevronRight size={12} className="text-ink-faint" />
+            <ChevronRight size={12} className="text-ink-faint" aria-hidden="true" />
           </span>
 
           <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-extrabold whitespace-nowrap price-nums">
@@ -421,9 +440,12 @@ export default function App() {
         <main className="relative min-h-0 flex-1">
           {/* Aviso explícito de municipio sin estaciones registradas */}
           {isMunicipalityEmpty && (
-            <div className="pointer-events-none absolute top-3 inset-x-4 z-[950] flex justify-center">
+            <div
+              role="status"
+              className="pointer-events-none absolute top-16 inset-x-3 z-[1030] flex justify-center md:top-24"
+            >
               <div className="pointer-events-auto flex items-center gap-2 rounded-lg border border-amber-300/80 bg-amber-50/95 px-3 py-2 text-xs font-medium text-amber-900 shadow-md backdrop-blur-md dark:border-amber-700/60 dark:bg-amber-950/90 dark:text-amber-200">
-                <AlertCircle size={15} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                <AlertCircle size={15} className="shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                 <span>
                   No hay gasolineras registradas en <strong>{selectedMunicipalityName}</strong>. Mostrando estaciones en el radio provincial.
                 </span>
@@ -438,6 +460,7 @@ export default function App() {
               radiusKm={radiusKm}
               fuelType={fuelType}
               selectedStationId={selectedStationId}
+              selectionTick={selectionTick}
               theme={theme}
               flyCounter={flyCounter}
               targetZoom={targetZoom}
@@ -452,8 +475,8 @@ export default function App() {
             />
           </Suspense>
 
-          {/* Widget de medios nacionales e histórico (escritorio, inferior derecho con contención responsive para 768x400) */}
-          <div className="pointer-events-none absolute bottom-3 right-3 z-[900] hidden rounded-2xl md:block">
+          {/* Widget de medios nacionales e histórico (escritorio, inferior derecho sobre controles Leaflet) */}
+          <div className="pointer-events-none absolute bottom-6 right-3 z-[1020] hidden max-w-[calc(100%-1.5rem)] rounded-2xl md:block">
             <NationalPriceWidget
               data={national.data}
               loading={national.loading}
@@ -474,9 +497,9 @@ export default function App() {
             />
           </div>
 
-          {/* Control flotante de radio en escritorio (desplazado a la derecha de los botones de zoom 44px) */}
+          {/* Control flotante de radio en escritorio (sobre controles Leaflet, desplazado a la derecha del zoom) */}
           {!isNationwide && (
-            <div className="pointer-events-none absolute top-2.5 left-[100px] z-[900] hidden md:block">
+            <div className="pointer-events-none absolute top-2.5 left-[100px] z-[1020] hidden md:block">
               <RadiusSlider value={radiusKm} onChange={setRadiusKm} />
             </div>
           )}
@@ -497,7 +520,7 @@ export default function App() {
               <span>
                 {isNationwide
                   ? 'Ver Top 5 más baratas'
-                  : `Ver ${nearby.sorted.length} gasolineras`}
+                  : `Ver ${nearby.sorted.length} ${nearby.sorted.length === 1 ? 'gasolinera' : 'gasolineras'}`}
               </span>
             </button>
           </div>

@@ -9,6 +9,16 @@ declare global {
   }
 }
 
+const madridClockFormatter = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Madrid',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
 export function useNationalAverage(enabled: boolean, period: '1y' | '5y' = '1y') {
   const [feed, setFeed] = useState<NationalFeed | null>(readNationalCache)
   const [loading, setLoading] = useState(false)
@@ -25,6 +35,7 @@ export function useNationalAverage(enabled: boolean, period: '1y' | '5y' = '1y')
       let result: unknown = null
       if (useBootstrap && Date.now() - (window.__nationalFeedStartedAt ?? 0) < 60000) {
         result = await window.__nationalFeedPromise
+        if (controller.signal.aborted) return
       }
       if (!result) {
         const response = await fetch('/api/national-averages', {
@@ -55,12 +66,13 @@ export function useNationalAverage(enabled: boolean, period: '1y' | '5y' = '1y')
     void load(true)
     let refreshedDay = ''
     const timer = window.setInterval(() => {
-      const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
-        timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
-        hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-      }).formatToParts().map((part) => [part.type, part.value]))
+      const parts = Object.fromEntries(
+        madridClockFormatter.formatToParts().map((part) => [part.type, part.value]),
+      )
       const day = `${parts.year}-${parts.month}-${parts.day}`
-      if (parts.hour === '06' && Number(parts.minute) >= 2 && refreshedDay !== day) {
+      const hour = Number(parts.hour)
+      const minute = Number(parts.minute)
+      if ((hour > 6 || (hour === 6 && minute >= 2)) && refreshedDay !== day) {
         refreshedDay = day
         void load()
       }
@@ -71,6 +83,7 @@ export function useNationalAverage(enabled: boolean, period: '1y' | '5y' = '1y')
     }
   }, [enabled, load])
 
+  const reload = useCallback(() => load(false), [load])
   const stale = feed?.updatedAt && Date.now() - Date.parse(feed.updatedAt) > 36 * 3600000
   return {
     data: feed?.periods[period] ?? [],
@@ -81,6 +94,6 @@ export function useNationalAverage(enabled: boolean, period: '1y' | '5y' = '1y')
       ? refreshError || (feed.lastError ? 'La última sincronización con MITECO no se completó. Se muestran las fechas disponibles.' : null) ||
         (stale ? 'La serie lleva más de 36 horas sin sincronizarse. Consulta la fecha de los datos.' : null)
       : null,
-    load: () => load(),
+    load: reload,
   }
 }

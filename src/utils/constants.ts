@@ -15,23 +15,7 @@ export function clampRadius(radius: number): number {
   return Math.min(Math.max(radius, RADIUS_MIN_KM), RADIUS_MAX_KM)
 }
 
-export const HISTORICAL_SAMPLES = 26
-export const HISTORICAL_STEP_WEEKS = 2
 export const HISTORICAL_CONCURRENCY = 8
-// La serie nacional: 1 año (muestreo mensual) o 5 años (muestreo trimestral)
-export const NATIONAL_SAMPLES = 13
-export const NATIONAL_STEP_WEEKS = 4
-export const NATIONAL_5Y_SAMPLES = 21
-export const NATIONAL_5Y_STEP_WEEKS = 12
-
-export const Z_INDEX = {
-  base: 0,
-  raised: 10,
-  overlay: 20,
-  drawer: 30,
-  modal: 40,
-  toast: 50,
-} as const
 
 // Centroides aproximados de las provincias (para centrar el mapa al elegir
 // provincia cuando aún no hay estaciones cargadas). Nombre en mayúsculas.

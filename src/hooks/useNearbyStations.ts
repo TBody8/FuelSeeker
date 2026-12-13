@@ -1,11 +1,13 @@
 import { useMemo } from 'react'
 import type { Coordinates, FuelType, Station } from '../types'
-import { haversineKm, isWithinRadius } from '../utils/geo'
+import { haversineKm } from '../utils/geo'
 
 export interface MarketRange {
   min: number
   max: number
 }
+
+export type StationSortMode = 'price' | 'distance'
 
 export interface NearbyStationsResult {
   nearby: Station[]
@@ -26,24 +28,22 @@ export function useNearbyStations(
   radiusKm: number,
   fuelType: FuelType,
   isNationwide = false,
+  sortBy: StationSortMode = 'price',
 ): NearbyStationsResult {
   return useMemo(() => {
     if (isNationwide) {
-      const valid = stations.filter((s) => {
+      const valid: { station: Station; price: number }[] = []
+      for (const s of stations) {
         const p = stationPrice(s, fuelType)
-        return p !== null && p > 0
-      })
+        if (p !== null && p > 0) valid.push({ station: s, price: p })
+      }
 
-      const sortedAll = [...valid].sort((a, b) => {
-        const pa = stationPrice(a, fuelType) as number
-        const pb = stationPrice(b, fuelType) as number
-        return pa - pb
-      })
+      valid.sort((a, b) => a.price - b.price)
 
-      const top5 = sortedAll.slice(0, 5)
-      const prices = top5.map((s) => stationPrice(s, fuelType) as number)
-      const cheapest = top5.length > 0 ? top5[0] : null
-      const mostExpensive = top5.length > 0 ? top5[top5.length - 1] : null
+      const top5 = valid.slice(0, 5)
+      const prices = top5.map((item) => item.price)
+      const cheapest = top5.length > 0 ? top5[0].station : null
+      const mostExpensive = top5.length > 0 ? top5[top5.length - 1].station : null
       const averagePrice =
         prices.length > 0
           ? prices.reduce((sum, p) => sum + p, 0) / prices.length
@@ -56,9 +56,10 @@ export function useNearbyStations(
             ? { min: prices[0], max: prices[0] }
             : null
 
+      const list = top5.map((item) => item.station)
       return {
-        nearby: top5,
-        sorted: top5,
+        nearby: list,
+        sorted: list,
         cheapest,
         mostExpensive,
         averagePrice,
@@ -66,28 +67,29 @@ export function useNearbyStations(
       }
     }
 
-    // Solo estaciones dentro del radio Y con precio del combustible elegido.
-    const within = stations.filter((s) => {
-      if (!isWithinRadius({ lat: s.lat, lng: s.lng }, center, radiusKm)) return false
-      return stationPrice(s, fuelType) !== null
-    })
+    // Cálculo único de haversineKm: filtra por radio y guarda distancia y precio en una sola pasada.
+    const withMetrics: { station: Station; distanceKm: number; price: number }[] = []
+    for (const s of stations) {
+      const price = stationPrice(s, fuelType)
+      if (price === null || price <= 0) continue
+      const distanceKm = haversineKm({ lat: s.lat, lng: s.lng }, center)
+      if (distanceKm <= radiusKm) {
+        withMetrics.push({ station: s, distanceKm, price })
+      }
+    }
 
-    const withDistance = within.map((s) => ({
-      station: s,
-      distanceKm: haversineKm({ lat: s.lat, lng: s.lng }, center),
-    }))
+    const byPrice = [...withMetrics].sort(
+      (a, b) => a.price - b.price || a.distanceKm - b.distanceKm,
+    )
+    const sorted =
+      sortBy === 'distance'
+        ? [...withMetrics].sort((a, b) => a.distanceKm - b.distanceKm || a.price - b.price)
+        : byPrice
 
-    const sorted = [...withDistance].sort((a, b) => {
-      const pa = stationPrice(a.station, fuelType) as number
-      const pb = stationPrice(b.station, fuelType) as number
-      return pa - pb
-    })
-
-    const prices = sorted.map((item) => stationPrice(item.station, fuelType) as number)
-
-    const cheapest = sorted.length > 0 ? sorted[0].station : null
+    const prices = byPrice.map((item) => item.price)
+    const cheapest = byPrice.length > 0 ? byPrice[0].station : null
     const mostExpensive =
-      sorted.length > 0 ? sorted[sorted.length - 1].station : null
+      byPrice.length > 0 ? byPrice[byPrice.length - 1].station : null
     const averagePrice =
       prices.length > 0
         ? prices.reduce((sum, p) => sum + p, 0) / prices.length
@@ -101,12 +103,12 @@ export function useNearbyStations(
           : null
 
     return {
-      nearby: withDistance.map((item) => item.station),
+      nearby: withMetrics.map((item) => item.station),
       sorted: sorted.map((item) => item.station),
       cheapest,
       mostExpensive,
       averagePrice,
       marketRange,
     }
-  }, [stations, center, radiusKm, fuelType, isNationwide])
+  }, [stations, center, radiusKm, fuelType, isNationwide, sortBy])
 }

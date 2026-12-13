@@ -1,3 +1,6 @@
+import { madridParts } from './shared.js'
+
+export { madridParts }
 export const CHANNEL = 'costco_gasolineras'
 export const FEED_KEY = 'costco-prices-v1'
 const CHANNEL_URL = `https://t.me/s/${CHANNEL}`
@@ -21,12 +24,18 @@ function plainText(html) {
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
 }
 
-export function madridParts(date = new Date()) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).formatToParts(date).map((p) => [p.type, p.value]))
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour), minute: Number(parts.minute) }
+const madridOffsetFormatter = new Intl.DateTimeFormat('en', {
+  timeZone: 'Europe/Madrid',
+  timeZoneName: 'shortOffset',
+})
+
+function madridOffsetHours(date) {
+  const zone = madridOffsetFormatter
+    .formatToParts(date)
+    .find((p) => p.type === 'timeZoneName')?.value
+  const offset = Number(zone?.match(/GMT\+(\d+)/)?.[1])
+  if (!offset) throw new Error('No se pudo determinar el horario de Madrid.')
+  return offset
 }
 
 export function madridTimestamp(day, month, year, hour, minute) {
@@ -34,12 +43,10 @@ export function madridTimestamp(day, month, year, hour, minute) {
   const check = new Date(utc)
   if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 ||
       check.getUTCDate() !== day || hour > 23 || minute > 59) throw new Error('Fecha inválida en Telegram.')
-  const zone = new Intl.DateTimeFormat('en', {
-    timeZone: 'Europe/Madrid', timeZoneName: 'shortOffset',
-  }).formatToParts(check).find((p) => p.type === 'timeZoneName')?.value
-  const offset = Number(zone?.match(/GMT\+(\d+)/)?.[1])
-  if (!offset) throw new Error('No se pudo determinar el horario de Madrid.')
-  return new Date(utc - offset * 3600000).toISOString()
+  // Resolución en 2 pasadas para calcular el offset exacto en días de cambio de hora (DST).
+  const firstOffset = madridOffsetHours(check)
+  const refinedOffset = madridOffsetHours(new Date(utc - firstOffset * 3600000))
+  return new Date(utc - refinedOffset * 3600000).toISOString()
 }
 
 export function parseTelegramPage(html) {
@@ -75,14 +82,27 @@ export function parseTelegramPage(html) {
       let stationId = null
       const prices = new Map()
       for (const line of text.split('\n')) {
-        const location = normalize(line.split(/[·,]/)[0])
+        const trimmed = line.trim()
+        if (!trimmed) continue
+        const location = normalize(trimmed.split(/[·,]/)[0])
         if (LOCATIONS.has(location)) {
           stationId = LOCATIONS.get(location)
           prices.set(stationId, {})
           continue
         }
+        // Si aparece un encabezado de otra estación no mapeada (p. ej. "VALENCIA · Valencia"),
+        // limpiar stationId para evitar sobrescribir silenciosamente la estación anterior.
+        if (
+          !/\b(Diesel|Gas95|Gas98)\b/i.test(trimmed) &&
+          !/^(PRECIOS|ACTUALIZACI[OÓ]N)/i.test(location) &&
+          /[·,]/.test(trimmed) &&
+          /^[A-ZÑÇ\s()]{3,}$/.test(location)
+        ) {
+          stationId = null
+          continue
+        }
         if (!stationId) continue
-        const match = line.match(/\b(Diesel|Gas95)\b[^·:]*[·:]\s*(\d+[.,]\d{1,3})(?![\d.,])/i)
+        const match = trimmed.match(/\b(Diesel|Gas95)\b[^·:]*[·:]\s*(\d+[.,]\d{1,3})(?![\d.,])/i)
         if (!match) continue
         const value = Number(match[2].replace(',', '.'))
         if (value < 0.5 || value > 5) throw new Error('Precio fuera de rango.')

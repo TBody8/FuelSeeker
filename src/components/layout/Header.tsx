@@ -1,6 +1,5 @@
-import { Menu, RefreshCw } from 'lucide-react'
+import { Menu } from 'lucide-react'
 import { ThemeToggle } from '../ui/ThemeToggle'
-import { Badge } from '../ui/Badge'
 
 interface HeaderProps {
   theme: 'light' | 'dark'
@@ -33,20 +32,13 @@ export function Header({ theme, onToggleTheme, onOpenDrawer }: HeaderProps) {
             <h1 className="text-sm font-bold tracking-tight text-ink sm:text-base dark:text-white">
               FuelSeeker
             </h1>
-            <p className="hidden text-[11px] text-ink-faint sm:block dark:text-slate-400">
-              Precios oficiales MITECO
+            <p className="text-xs text-ink-faint dark:text-slate-400">
+              Datos oficiales MITECO
             </p>
           </div>
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          <Badge
-            tone="neutral"
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs"
-          >
-            <RefreshCw size={11} className="text-accent" aria-hidden="true" />
-            <span className="font-semibold">Oficial MITECO</span>
-          </Badge>
           <ThemeToggle theme={theme} onToggle={onToggleTheme} />
         </div>
       </div>

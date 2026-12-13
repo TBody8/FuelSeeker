@@ -1,6 +1,6 @@
-import { madridParts } from './costco-feed.js'
+import { MITECO_BASE, madridParts } from './shared.js'
 
-const MITECO = 'https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes'
+const MITECO = MITECO_BASE
 
 function apiDate(date) {
   return `${String(date.getUTCDate()).padStart(2, '0')}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${date.getUTCFullYear()}`

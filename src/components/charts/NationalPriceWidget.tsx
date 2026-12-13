@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Activity, ChevronDown, ChevronUp, Fuel, TrendingUp } from 'lucide-react'
+import { Activity, ChevronDown, ChevronUp, Fuel, TrendingDown, TrendingUp } from 'lucide-react'
 import gsap from 'gsap'
 import { useGSAP } from '@gsap/react'
 import type { NationalAverage } from '../../types'
@@ -21,6 +21,7 @@ interface NationalPriceWidgetProps {
   onPeriodChange?: (period: '1y' | '5y') => void
   expanded?: boolean
   onToggleExpanded?: () => void
+  embedded?: boolean
   className?: string
 }
 
@@ -37,10 +38,11 @@ export function NationalPriceWidget({
   onPeriodChange,
   expanded: controlledExpanded,
   onToggleExpanded,
+  embedded = false,
   className = '',
 }: NationalPriceWidgetProps) {
   const [internalExpanded, setInternalExpanded] = useState(defaultExpanded)
-  const isExpanded = controlledExpanded !== undefined ? controlledExpanded : internalExpanded
+  const isExpanded = embedded ? true : controlledExpanded !== undefined ? controlledExpanded : internalExpanded
   const handleToggle = onToggleExpanded ?? (() => setInternalExpanded((prev) => !prev))
   const chartContainerRef = useRef<HTMLDivElement>(null)
 
@@ -71,90 +73,106 @@ export function NationalPriceWidget({
 
   return (
     <div
-      className={`glass pointer-events-auto w-full max-w-sm rounded-2xl p-3 shadow-lift transition-colors duration-200 sm:max-w-md${
-        className ? ` ${className}` : ''
-      }`}
+      className={
+        embedded
+          ? `w-full${className ? ` ${className}` : ''}`
+          : `glass pointer-events-auto w-full max-w-sm rounded-2xl p-3 shadow-lift transition-colors duration-200 sm:max-w-md${
+              className ? ` ${className}` : ''
+            }`
+      }
     >
-      {/* Cabecera / Barra siempre visible */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
-            <Activity size={15} aria-hidden="true" />
-          </span>
-          <div>
-            <h3 className="text-xs font-bold text-ink dark:text-white">
-              Media Nacional (España)
-            </h3>
-            <p className="text-[10px] text-ink-faint dark:text-slate-400">
-              {latest ? `Datos oficiales MITECO · ${latest.date}` : 'Datos oficiales MITECO'}
-            </p>
+      {/* Cabecera / Barra siempre visible (omitida en modal móvil embebido) */}
+      {!embedded && (
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-400">
+              <Activity size={15} aria-hidden="true" />
+            </span>
+            <div>
+              <h3 className="text-xs font-bold text-ink dark:text-white">
+                Media Nacional (España)
+              </h3>
+              <p className="text-[11px] text-ink-faint dark:text-slate-400">
+                {latest ? `Datos oficiales MITECO (${latest.date})` : 'Datos oficiales MITECO'}
+              </p>
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={handleToggle}
+            aria-expanded={isExpanded}
+            aria-label={isExpanded ? 'Ocultar gráfico nacional' : 'Ver gráfico nacional'}
+            className="flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors duration-150 hover:bg-slate-100 hover:text-ink dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <span>{isExpanded ? 'Minimizar' : 'Ver gráfico'}</span>
+            {isExpanded ? (
+              <ChevronDown size={14} aria-hidden="true" />
+            ) : (
+              <ChevronUp size={14} aria-hidden="true" />
+            )}
+          </button>
         </div>
+      )}
 
-        <button
-          type="button"
-          onClick={handleToggle}
-          aria-expanded={isExpanded}
-          aria-label={isExpanded ? 'Ocultar gráfico nacional' : 'Ver gráfico nacional'}
-          className="flex min-h-[44px] items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-ink-soft transition-colors duration-150 hover:bg-slate-100 hover:text-ink dark:text-slate-300 dark:hover:bg-slate-800"
-        >
-          <span>{isExpanded ? 'Minimizar' : 'Ver gráfico'}</span>
-          {isExpanded ? (
-            <ChevronDown size={14} aria-hidden="true" />
-          ) : (
-            <ChevronUp size={14} aria-hidden="true" />
-          )}
-        </button>
-      </div>
-
-      {/* Tarjetas de medias actuales siempre visibles */}
-      <div className="mt-2.5 grid grid-cols-2 gap-2">
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-50/50 p-2 dark:border-emerald-500/20 dark:bg-emerald-950/20">
+      {/* Resumen de medias actuales */}
+      <div className={`${embedded ? '' : 'mt-2.5 '}grid grid-cols-2 gap-2`}>
+        <div className="rounded-xl bg-emerald-50/70 p-2.5 dark:bg-emerald-950/30">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold text-emerald-800 dark:text-emerald-300">
+            <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
               Gasolina 95
             </span>
             <Fuel size={12} className="text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
           </div>
-          <div className="mt-1 flex items-baseline justify-between">
+          <div className="mt-1 flex items-baseline justify-between gap-1">
             <span className="price-nums text-base font-extrabold text-emerald-700 dark:text-emerald-400">
               {latest ? `${formatPriceCompact(latest.avgGasoline95)} €` : '—'}
             </span>
             {diffGasoline !== 0 && (
               <span
-                className={`price-nums flex items-center text-[10px] font-bold ${
+                className={`price-nums inline-flex items-center gap-0.5 text-[11px] font-bold ${
                   diffGasoline < 0
                     ? 'text-emerald-700 dark:text-emerald-400'
                     : 'text-rose-600 dark:text-rose-400'
                 }`}
               >
-                {diffGasoline < 0 ? '↓' : '↑'}{' '}
+                {diffGasoline < 0 ? (
+                  <TrendingDown size={11} aria-hidden="true" />
+                ) : (
+                  <TrendingUp size={11} aria-hidden="true" />
+                )}
+                <span className="sr-only">{diffGasoline < 0 ? 'Baja' : 'Sube'}</span>
                 {Math.abs(diffGasoline).toFixed(3).replace('.', ',')}
               </span>
             )}
           </div>
         </div>
 
-        <div className="rounded-xl border border-blue-500/20 bg-blue-50/50 p-2 dark:border-blue-500/20 dark:bg-blue-950/20">
+        <div className="rounded-xl bg-blue-50/70 p-2.5 dark:bg-blue-950/30">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold text-blue-800 dark:text-blue-300">
+            <span className="text-xs font-semibold text-blue-800 dark:text-blue-300">
               Gasóleo A
             </span>
             <TrendingUp size={12} className="text-blue-600 dark:text-blue-400" aria-hidden="true" />
           </div>
-          <div className="mt-1 flex items-baseline justify-between">
+          <div className="mt-1 flex items-baseline justify-between gap-1">
             <span className="price-nums text-base font-extrabold text-blue-700 dark:text-blue-400">
               {latest ? `${formatPriceCompact(latest.avgDieselA)} €` : '—'}
             </span>
             {diffDiesel !== 0 && (
               <span
-                className={`price-nums flex items-center text-[10px] font-bold ${
+                className={`price-nums inline-flex items-center gap-0.5 text-[11px] font-bold ${
                   diffDiesel < 0
                     ? 'text-emerald-700 dark:text-emerald-400'
                     : 'text-rose-600 dark:text-rose-400'
                 }`}
               >
-                {diffDiesel < 0 ? '↓' : '↑'}{' '}
+                {diffDiesel < 0 ? (
+                  <TrendingDown size={11} aria-hidden="true" />
+                ) : (
+                  <TrendingUp size={11} aria-hidden="true" />
+                )}
+                <span className="sr-only">{diffDiesel < 0 ? 'Baja' : 'Sube'}</span>
                 {Math.abs(diffDiesel).toFixed(3).replace('.', ',')}
               </span>
             )}
@@ -170,16 +188,17 @@ export function NationalPriceWidget({
         >
           {/* Selector elegante de periodo temporal */}
           <div className="mb-2.5 flex items-center justify-between">
-            <span className="text-[11px] font-bold text-ink dark:text-slate-200">
+            <span className="text-xs font-bold text-ink dark:text-slate-200">
               Evolución de precios
             </span>
-            <div className="flex rounded-lg bg-slate-100 p-0.5 text-[10.5px] dark:bg-slate-800">
+            <div className="flex rounded-lg bg-slate-100 p-0.5 text-xs dark:bg-slate-800" role="group" aria-label="Periodo del gráfico">
               <button
                 type="button"
+                aria-pressed={period === '1y'}
                 onClick={() => onPeriodChange?.('1y')}
                 className={`min-h-[44px] rounded-md px-3 py-1 font-bold transition-colors duration-150 ${
                   period === '1y'
-                    ? 'bg-white text-emerald-700 shadow-xs dark:bg-slate-700 dark:text-emerald-400'
+                    ? 'bg-white text-emerald-800 shadow-sm ring-1 ring-slate-200 dark:bg-slate-700 dark:text-emerald-400 dark:ring-slate-600'
                     : 'text-ink-soft hover:text-ink dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
               >
@@ -187,10 +206,11 @@ export function NationalPriceWidget({
               </button>
               <button
                 type="button"
+                aria-pressed={period === '5y'}
                 onClick={() => onPeriodChange?.('5y')}
                 className={`min-h-[44px] rounded-md px-3 py-1 font-bold transition-colors duration-150 ${
                   period === '5y'
-                    ? 'bg-white text-emerald-700 shadow-xs dark:bg-slate-700 dark:text-emerald-400'
+                    ? 'bg-white text-emerald-800 shadow-sm ring-1 ring-slate-200 dark:bg-slate-700 dark:text-emerald-400 dark:ring-slate-600'
                     : 'text-ink-soft hover:text-ink dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
               >
@@ -202,20 +222,22 @@ export function NationalPriceWidget({
           {warning && !loading && (
             <div role="status" className="mb-2 text-xs text-amber-800 dark:text-amber-200">
               {warning}
-              <button type="button" onClick={onRetry} className="ml-2 min-h-[44px] underline">
-                Reintentar fechas pendientes
-              </button>
+              {onRetry && (
+                <button type="button" onClick={onRetry} className="ml-2 min-h-[44px] underline">
+                  Reintentar fechas pendientes
+                </button>
+              )}
             </div>
           )}
           {loading ? (
             <div className="flex h-44 flex-col items-center justify-center gap-2" role="status">
               <div className="h-2 w-3/4 max-w-xs overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                 <div
-                  className="h-full bg-accent transition-[width] duration-200"
-                  style={{ width: `${Math.round(progress * 100)}%` }}
+                  className="h-full w-full origin-left bg-accent transition-transform duration-200"
+                  style={{ transform: `scaleX(${Math.max(0, Math.min(1, progress))})` }}
                 />
               </div>
-              <p className="text-[11px] text-ink-faint dark:text-slate-400">
+              <p className="text-xs text-ink-faint dark:text-slate-400">
                 Cargando histórico nacional ({Math.round(progress * 100)}%)…
               </p>
             </div>

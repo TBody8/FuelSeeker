@@ -1,10 +1,10 @@
-import { readFile, mkdir, writeFile, rename } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { madridParts } from './costco-feed.js'
+import { MITECO_BASE, madridParts, writeJsonAtomic } from './shared.js'
 
 const DAY = 86400000
-const MITECO = 'https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes'
+const MITECO = MITECO_BASE
 
 export function stationHistoryDates(now = new Date()) {
   const yesterday = Date.parse(madridParts(now).date) - DAY
@@ -66,6 +66,10 @@ export function createStationHistoryStore({
       return value
     } catch (error) {
       if (error.code === 'ENOENT') return { schemaVersion: 1, snapshots: {}, lastAttemptAt: null }
+      if (error instanceof SyntaxError || error.message === 'Caché histórica inválida.') {
+        console.error(`Caché histórica corrupta para provincia ${province}, regenerando:`, error.message)
+        return { schemaVersion: 1, snapshots: {}, lastAttemptAt: null }
+      }
       throw error
     }
   }
@@ -99,9 +103,7 @@ export function createStationHistoryStore({
       schemaVersion: 1, dates, lastAttemptAt: now().toISOString(),
       snapshots: Object.fromEntries(Object.entries(snapshots).filter(([date]) => retained.has(date))),
     }
-    await mkdir(directory, { recursive: true })
-    await writeFile(`${pathFor(province)}.tmp`, `${JSON.stringify(feed)}\n`)
-    await rename(`${pathFor(province)}.tmp`, pathFor(province))
+    await writeJsonAtomic(pathFor(province), feed)
   }
 
   function series(feed, station, dates) {
@@ -126,7 +128,8 @@ export function createStationHistoryStore({
     const feed = await read(province)
     const missingDates = dates.filter((date) => !feed.snapshots[date])
     const data = series(feed, station, dates)
-    if (!missingDates.length || now().getTime() - Date.parse(feed.lastAttemptAt) < 60000) {
+    const lastAttemptMs = feed.lastAttemptAt ? Date.parse(feed.lastAttemptAt) : -Infinity
+    if (!missingDates.length || now().getTime() - lastAttemptMs < 60000) {
       return { status: data.length ? 200 : 503, body: { data, done: dates.length, total: dates.length, missingDates } }
     }
     if (jobs.size >= 4) return { status: 429, body: { error: 'Hay varias provincias preparándose. Inténtalo de nuevo en unos instantes.' } }
@@ -170,6 +173,7 @@ export function stationHistoryPlugin() {
       response.setHeader('Cache-Control', 'no-store')
       if (request.method !== 'GET') {
         response.statusCode = 405
+        response.setHeader('Allow', 'GET')
         response.end(JSON.stringify({ error: 'Método no permitido.' }))
         return
       }

@@ -34,13 +34,13 @@ export function NationalLineChart({ data, period, isDark }: {
   const current = active === null ? null : sorted[Math.min(active, sorted.length - 1)]
   return (
     <div className="flex h-full flex-col">
-      <div className="flex shrink-0 justify-end gap-2 text-[10px] font-semibold">
+      <div className="mb-1 flex shrink-0 justify-end gap-2 text-xs font-semibold">
         <button type="button" aria-pressed={showGasoline} onClick={() => setShowGasoline((value) => !value)}
-          className={`min-h-[44px] rounded px-1 focus-visible:outline-2 focus-visible:outline-offset-2 ${showGasoline ? 'text-emerald-800 dark:text-emerald-300' : 'text-ink-soft line-through'}`}>
+          className={`rounded px-1.5 py-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 ${showGasoline ? 'text-emerald-800 dark:text-emerald-300' : 'text-ink-soft line-through'}`}>
           Gasolina 95
         </button>
         <button type="button" aria-pressed={showDiesel} onClick={() => setShowDiesel((value) => !value)}
-          className={`min-h-[44px] rounded px-1 focus-visible:outline-2 focus-visible:outline-offset-2 ${showDiesel ? 'text-blue-800 dark:text-blue-300' : 'text-ink-soft line-through'}`}>
+          className={`rounded px-1.5 py-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 ${showDiesel ? 'text-blue-800 dark:text-blue-300' : 'text-ink-soft line-through'}`}>
           Gasóleo A
         </button>
       </div>
@@ -60,7 +60,7 @@ export function NationalLineChart({ data, period, isDark }: {
           setActive(closest)
         }}>
         <svg role="img" aria-label={`Evolución de la media nacional de Gasolina 95 y Gasóleo A, ${period === '5y' ? 'cinco años' : 'un año'}`}
-          viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="none" className="block h-full w-full">
+          viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid meet" className="block h-full w-full">
           <title>Media nacional MITECO</title>
           {Array.from({ length: 5 }, (_, i) => {
             const price = min + (max - min) * i / 4
@@ -86,7 +86,7 @@ export function NationalLineChart({ data, period, isDark }: {
           </g>)}
           {current && <line x1={x(current)} x2={x(current)} y1={TOP} y2={HEIGHT - BOTTOM} stroke={tick} strokeDasharray="3 3" />}
         </svg>
-        {current && <div role="status" className="pointer-events-none absolute left-10 top-0 rounded border border-slate-200 bg-white p-2 text-[10px] text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+        {current && <div className="pointer-events-none absolute right-2 top-1 rounded border border-slate-200 bg-white/95 p-2 text-[11px] text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-100">
           <p className="font-bold">{current.date}</p>
           <p>Gasolina 95: {formatPriceCompact(current.avgGasoline95)} €/L</p>
           <p>Gasóleo A: {formatPriceCompact(current.avgDieselA)} €/L</p>

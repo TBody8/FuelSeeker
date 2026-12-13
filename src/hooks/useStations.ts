@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   fetchStationsByProvince,
   fetchStationsForProvinces,
@@ -31,13 +31,17 @@ export function useStations(
   enabled: boolean = true,
   adjacentProvinceIds?: number[],
 ): UseStationsResult {
-  const adjacentKey = adjacentProvinceIds ? [...adjacentProvinceIds].sort().join(',') : ''
+  const adjacentKey = adjacentProvinceIds
+    ? [...adjacentProvinceIds].sort((a, b) => a - b).join(',')
+    : ''
 
-  const initialCached = useMemo(() => {
-    if (!enabled) return null
-    const adjacentIds = adjacentKey ? adjacentKey.split(',').map(Number) : undefined
-    return getCachedStationsSync(provinceId, adjacentIds)
-  }, [provinceId, adjacentKey, enabled])
+  const initialCachedRef = useRef<ReturnType<typeof getCachedStationsSync> | undefined>(undefined)
+  if (initialCachedRef.current === undefined) {
+    initialCachedRef.current = enabled
+      ? getCachedStationsSync(provinceId, adjacentKey ? adjacentKey.split(',').map(Number) : undefined)
+      : null
+  }
+  const initialCached = initialCachedRef.current
 
   const [stations, setStations] = useState<Station[]>(() => initialCached?.data ?? [])
   const [loading, setLoading] = useState<boolean>(() => {
@@ -63,7 +67,7 @@ export function useStations(
       return
     }
 
-    let cancelled = false
+    const controller = new AbortController()
     const adjacentIds = adjacentKey ? adjacentKey.split(',').map(Number) : []
     const forceRefresh = forceRefreshRef.current
     forceRefreshRef.current = false
@@ -90,19 +94,20 @@ export function useStations(
     }
 
     const loadPromise = async () => {
+      const opts = { forceRefresh, signal: controller.signal }
       if (provinceId === null) {
-        return fetchStationsNationwide({ forceRefresh })
+        return fetchStationsNationwide(opts)
       }
       if (adjacentIds.length > 0) {
         const provinceList = Array.from(new Set([provinceId, ...adjacentIds]))
-        return fetchStationsForProvinces(provinceList, undefined, { forceRefresh })
+        return fetchStationsForProvinces(provinceList, undefined, opts)
       }
-      return fetchStationsByProvince(provinceId, undefined, { forceRefresh })
+      return fetchStationsByProvince(provinceId, undefined, opts)
     }
 
     loadPromise()
       .then((freshStations) => {
-        if (cancelled) return
+        if (controller.signal.aborted) return
         setStations(freshStations)
         setLoading(false)
         setIsRevalidating(false)
@@ -110,7 +115,7 @@ export function useStations(
         setUpdatedAt(Date.now())
       })
       .catch((err: unknown) => {
-        if (cancelled) return
+        if (controller.signal.aborted) return
         setLoading(false)
         setIsRevalidating(false)
         // Errores no disfrazados: se exponen de forma transparente
@@ -122,7 +127,7 @@ export function useStations(
       })
 
     return () => {
-      cancelled = true
+      controller.abort()
     }
   }, [provinceId, adjacentKey, enabled, reloadTrigger])
 

@@ -5,6 +5,7 @@ import { useMap } from 'react-leaflet'
 import type { Station } from '../../types'
 import { buildStationIcon } from './stationIcon'
 import { escapeHtml } from '../../utils/security'
+import { stationMapsUrl } from '../../utils/format'
 import { getStationAffiliation } from '../../utils/stationAffiliations'
 
 interface StationClusterProps {
@@ -86,34 +87,45 @@ export function StationCluster({
           selected: false,
           marketRange,
         }),
+        title: `${station.brand} (${formattedPrice}/L)`,
+        alt: `${station.brand}, ${station.address} — ${formattedPrice}/L`,
         riseOnHover: true,
         zIndexOffset: 0,
       })
 
+      const mapsHref = escapeHtml(stationMapsUrl(station.lat, station.lng))
+      const scheduleHtml = station.schedule
+        ? `<div style="font-size:11px;opacity:0.78;margin-top:4px;">Horario: ${escapeHtml(station.schedule)}</div>`
+        : ''
+
       const popupContent = `
-        <div style="min-width: 160px;">
+        <div style="min-width: 190px; max-width: 250px;">
           ${
             affiliation
               ? `<span style="display:inline-block;font-size:10px;font-weight:700;background:${
                   affiliation.type === 'costco'
-                    ? 'rgba(5,150,105,0.18);color:#059669;'
-                    : 'rgba(217,119,6,0.18);color:#d97706;'
+                    ? 'rgba(5,150,105,0.18);color:var(--color-accent);'
+                    : 'rgba(217,119,6,0.18);color:var(--color-warning);'
                 }padding:2px 6px;border-radius:4px;margin-bottom:4px;">${escapeHtml(affiliation.badgeText)}</span>`
               : ''
           }
           <div style="font-weight:700;font-size:13px;">${escapeHtml(station.brand)}</div>
-          <div style="font-size:11px;opacity:0.75;margin-top:2px;">${escapeHtml(station.address)}</div>
-          <div style="font-size:15px;font-weight:800;margin-top:6px;font-variant-numeric:tabular-nums;color:var(--color-accent);">${formattedPrice}/L</div>
+          <div style="font-size:11px;opacity:0.78;margin-top:2px;">${escapeHtml(station.address)}</div>
+          ${scheduleHtml}
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;">
+            <span style="font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--color-accent);">${formattedPrice}/L</span>
+            <a href="${mapsHref}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;padding:4px 8px;border-radius:6px;background:var(--color-accent);color:#ffffff;font-size:11px;font-weight:700;text-decoration:none;">Cómo llegar</a>
+          </div>
           ${
             affiliation
-              ? `<div style="font-size:10px;opacity:0.8;margin-top:2px;color:${
-                  affiliation.type === 'costco' ? '#059669' : '#d97706'
+              ? `<div style="font-size:10px;opacity:0.85;margin-top:6px;color:${
+                  affiliation.type === 'costco' ? 'var(--color-accent)' : 'var(--color-warning)'
                 };">${escapeHtml(affiliation.note)}</div>`
               : ''
           }
         </div>
       `
-      marker.bindPopup(popupContent, { closeButton: false, offset: [0, -12] })
+      marker.bindPopup(popupContent, { closeButton: true, offset: [0, -12] })
 
       marker.on('click', () => {
         onSelectRef.current(station)

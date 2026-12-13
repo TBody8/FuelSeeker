@@ -29,6 +29,14 @@ function LocateControl({
   onRetry?: () => void
 }) {
   const map = useMap()
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const el = containerRef.current
+    if (!el) return
+    L.DomEvent.disableClickPropagation(el)
+    L.DomEvent.disableScrollPropagation(el)
+  }, [])
 
   const handleLocate = () => {
     if (!userCoords) return
@@ -48,7 +56,7 @@ function LocateControl({
   }
 
   return (
-    <div className="leaflet-top leaflet-left" style={{ left: '46px', top: '10px' }}>
+    <div ref={containerRef} className="leaflet-top leaflet-left" style={{ left: '46px', top: '10px' }}>
       <div className="leaflet-control m-0">
         <LocateButton
           userCoords={userCoords}
@@ -62,17 +70,24 @@ function LocateControl({
   )
 }
 
-function FlyToStation({ station }: { station: Station | null }) {
+function FlyToStation({
+  station,
+  selectionTick,
+}: {
+  station: Station | null
+  selectionTick: number
+}) {
   const map = useMap()
-  const prevIdRef = useRef<string | null>(null)
+  const prevKeyRef = useRef<string | null>(null)
 
   useEffect(() => {
     if (!station) {
-      prevIdRef.current = null
+      prevKeyRef.current = null
       return
     }
-    if (station.id !== prevIdRef.current) {
-      prevIdRef.current = station.id
+    const key = `${station.id}:${selectionTick}`
+    if (key !== prevKeyRef.current) {
+      prevKeyRef.current = key
       const currentZoom = map.getZoom()
       const targetZoom = currentZoom < 14 ? 14 : currentZoom
       const prefersReducedMotion =
@@ -88,7 +103,7 @@ function FlyToStation({ station }: { station: Station | null }) {
         })
       }
     }
-  }, [station, map])
+  }, [station, selectionTick, map])
 
   return null
 }
@@ -99,6 +114,7 @@ interface MapViewProps {
   radiusKm: number
   fuelType: FuelType
   selectedStationId: string | null
+  selectionTick?: number
   theme: 'light' | 'dark'
   flyCounter: number
   targetZoom?: number
@@ -118,6 +134,7 @@ export function MapView({
   radiusKm,
   fuelType,
   selectedStationId,
+  selectionTick = 0,
   flyCounter,
   targetZoom,
   showRadius = true,
@@ -175,7 +192,7 @@ export function MapView({
         <FlyToCenter center={center} counter={flyCounter} zoom={targetZoom} />
       ) : null}
 
-      <FlyToStation station={selectedStation} />
+      <FlyToStation station={selectedStation} selectionTick={selectionTick} />
 
       {showRadius && validatedRadiusKm > 0 ? (
         <RadiusCircle center={[center.lat, center.lng]} radiusKm={validatedRadiusKm} />

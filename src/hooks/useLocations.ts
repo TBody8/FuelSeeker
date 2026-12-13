@@ -1,8 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  fetchMunicipalitiesByProvince,
-  fetchProvinces,
-} from '../services/listingsService'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { fetchMunicipalitiesByProvince } from '../services/listingsService'
 import type { Municipality, Province } from '../types'
 import { OFFICIAL_PROVINCES } from '../utils/provincesData'
 
@@ -32,7 +29,8 @@ function getValidInitialProvince(): number | null {
   return null
 }
 
-function getValidInitialMunicipality(): number | null {
+function getValidInitialMunicipality(initialProvince: number | null): number | null {
+  if (initialProvince === null) return null
   try {
     const saved = localStorage.getItem(STORAGE_KEY_MUNICIPALITY)
     if (!saved || saved === 'null') return null
@@ -54,9 +52,12 @@ export function useLocations() {
   })
 
   const [selectedProvince, setSelectedProvinceState] = useState<number | null>(getValidInitialProvince)
-  const [selectedMunicipality, setSelectedMunicipalityState] = useState<number | null>(getValidInitialMunicipality)
+  const [selectedMunicipality, setSelectedMunicipalityState] = useState<number | null>(() =>
+    getValidInitialMunicipality(getValidInitialProvince()),
+  )
 
-  const activeProvinceRequestRef = useRef<number | null>(null)
+  const requestIdRef = useRef(0)
+  const abortRef = useRef<AbortController | null>(null)
   const lastFetchedProvinceRef = useRef<number | null>(null)
 
   const setSelectedMunicipality = useCallback((municipalityId: number | null) => {
@@ -73,7 +74,10 @@ export function useLocations() {
   }, [])
 
   const loadMunicipalitiesForProvince = useCallback(async (provinceId: number) => {
-    activeProvinceRequestRef.current = provinceId
+    abortRef.current?.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+    const reqId = ++requestIdRef.current
     setState((prev) => ({
       ...prev,
       loadingMunicipalities: true,
@@ -81,9 +85,9 @@ export function useLocations() {
     }))
 
     try {
-      const municipalities = await fetchMunicipalitiesByProvince(provinceId)
-      // Descartar si el usuario cambió de provincia mientras respondía la API
-      if (activeProvinceRequestRef.current !== provinceId) return
+      const municipalities = await fetchMunicipalitiesByProvince(provinceId, controller.signal)
+      // Descartar si hubo otra solicitud más reciente (evita race condition A -> B -> A)
+      if (requestIdRef.current !== reqId || controller.signal.aborted) return
 
       lastFetchedProvinceRef.current = provinceId
       setState((prev) => ({
@@ -107,12 +111,16 @@ export function useLocations() {
         }
         return currentMunId
       })
-    } catch {
-      if (activeProvinceRequestRef.current !== provinceId) return
+    } catch (err: unknown) {
+      if (requestIdRef.current !== reqId || controller.signal.aborted) return
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'No se pudieron cargar los municipios.'
       setState((prev) => ({
         ...prev,
         loadingMunicipalities: false,
-        error: 'No se pudieron cargar los municipios.',
+        error: message,
       }))
     }
   }, [])
@@ -135,7 +143,9 @@ export function useLocations() {
       }
 
       if (provinceId === null) {
-        activeProvinceRequestRef.current = null
+        abortRef.current?.abort()
+        abortRef.current = null
+        requestIdRef.current += 1
         lastFetchedProvinceRef.current = null
         setState((prev) => ({
           ...prev,
@@ -143,54 +153,54 @@ export function useLocations() {
           loadingMunicipalities: false,
           error: null,
         }))
-        return
       }
-
-      void loadMunicipalitiesForProvince(provinceId)
+      // La carga de municipios para provinceId !== null se dispara en el useEffect de selectedProvince,
+      // evitando una doble petición y aborto inmediato en el primer render.
     },
-    [loadMunicipalitiesForProvince, setSelectedMunicipality],
+    [setSelectedMunicipality],
   )
 
   const retry = useCallback(() => {
     if (selectedProvince !== null) {
+      lastFetchedProvinceRef.current = null
       void loadMunicipalitiesForProvince(selectedProvince)
     }
   }, [selectedProvince, loadMunicipalitiesForProvince])
 
   // Carga inicial sincronizada si había una provincia guardada al arrancar
   useEffect(() => {
-    if (
-      selectedProvince !== null &&
-      lastFetchedProvinceRef.current !== selectedProvince &&
-      activeProvinceRequestRef.current !== selectedProvince
-    ) {
+    if (selectedProvince !== null && lastFetchedProvinceRef.current !== selectedProvince) {
       void loadMunicipalitiesForProvince(selectedProvince)
+    }
+    return () => {
+      abortRef.current?.abort()
     }
   }, [selectedProvince, loadMunicipalitiesForProvince])
 
-  // Carga catálogo de provincias (rápido en memoria)
-  useEffect(() => {
-    let cancelled = false
-    void fetchProvinces().then((provinces) => {
-      if (!cancelled) {
-        setState((prev) => ({ ...prev, provinces, loadingProvinces: false }))
-      }
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  return {
-    provinces: state.provinces,
-    municipalities: state.municipalities,
-    loadingProvinces: state.loadingProvinces,
-    loadingMunicipalities: state.loadingMunicipalities,
-    error: state.error,
-    selectedProvince,
-    selectedMunicipality,
-    selectProvince,
-    setSelectedMunicipality,
-    retry,
-  }
+  return useMemo(
+    () => ({
+      provinces: state.provinces,
+      municipalities: state.municipalities,
+      loadingProvinces: state.loadingProvinces,
+      loadingMunicipalities: state.loadingMunicipalities,
+      error: state.error,
+      selectedProvince,
+      selectedMunicipality,
+      selectProvince,
+      setSelectedMunicipality,
+      retry,
+    }),
+    [
+      state.provinces,
+      state.municipalities,
+      state.loadingProvinces,
+      state.loadingMunicipalities,
+      state.error,
+      selectedProvince,
+      selectedMunicipality,
+      selectProvince,
+      setSelectedMunicipality,
+      retry,
+    ],
+  )
 }

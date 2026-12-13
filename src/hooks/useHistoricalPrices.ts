@@ -20,6 +20,10 @@ export function useHistoricalPrices(station: Station | null, enabled = true) {
   })
   const requestId = useRef(0)
   const controllerRef = useRef<AbortController | null>(null)
+  const stationRef = useRef<Station | null>(station)
+  stationRef.current = station
+  const stationId = station?.id ?? null
+  const provinceId = station?.provinceId ?? null
 
   const load = useCallback(async (target: Station) => {
     controllerRef.current?.abort()
@@ -61,20 +65,21 @@ export function useHistoricalPrices(station: Station | null, enabled = true) {
   }, [])
 
   useEffect(() => {
-    if (!station || !enabled) {
+    const current = stationRef.current
+    if (!current || !stationId || !enabled) {
       requestId.current += 1
       controllerRef.current?.abort()
       controllerRef.current = null
       setState({ data: [], loading: false, progress: 0, error: null, warning: null })
       return
     }
-    void load(station)
+    void load(current)
     return () => {
       requestId.current += 1
       controllerRef.current?.abort()
       controllerRef.current = null
     }
-  }, [station, enabled, load])
+  }, [stationId, provinceId, enabled, load])
 
   return { ...state, load }
 }

@@ -37,9 +37,19 @@ export async function fetchJson<T>(
   }
 
   const url = `${API_BASE}${path}`
-  let entry = inFlightMap.get(url) as InFlightEntry<T> | undefined
+  const mergedHeaders = new Headers(extraHeaders)
+  mergedHeaders.set('Accept', 'application/json')
+  const headerFingerprint = extraHeaders
+    ? Array.from(mergedHeaders.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([k, v]) => `${k}:${v}`)
+        .join('|')
+    : ''
+  const flightKey = headerFingerprint ? `${url}::${headerFingerprint}` : url
+
+  let entry = inFlightMap.get(flightKey) as InFlightEntry<T> | undefined
   if (entry && entry.controller.signal.aborted) {
-    inFlightMap.delete(url)
+    inFlightMap.delete(flightKey)
     entry = undefined
   }
 
@@ -49,10 +59,7 @@ export async function fetchJson<T>(
     const promise = (async () => {
       try {
         const res = await fetch(url, {
-          headers: {
-            Accept: 'application/json',
-            ...(extraHeaders as Record<string, string>),
-          },
+          headers: mergedHeaders,
           signal: AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
         })
 
@@ -81,8 +88,8 @@ export async function fetchJson<T>(
           throw new ApiError(`Respuesta no válida (JSON) para ${path}`)
         }
       } finally {
-        if (inFlightMap.get(url) === createdEntry) {
-          inFlightMap.delete(url)
+        if (inFlightMap.get(flightKey) === createdEntry) {
+          inFlightMap.delete(flightKey)
         }
       }
     })()
@@ -93,7 +100,7 @@ export async function fetchJson<T>(
       consumerCount: 0,
     }
     entry = createdEntry
-    inFlightMap.set(url, createdEntry as InFlightEntry<unknown>)
+    inFlightMap.set(flightKey, createdEntry as InFlightEntry<unknown>)
   }
 
   entry.consumerCount += 1
@@ -113,8 +120,8 @@ export async function fetchJson<T>(
       settled = true
       currentEntry.consumerCount -= 1
       if (currentEntry.consumerCount <= 0) {
-        if (inFlightMap.get(url) === currentEntry) {
-          inFlightMap.delete(url)
+        if (inFlightMap.get(flightKey) === currentEntry) {
+          inFlightMap.delete(flightKey)
         }
         currentEntry.controller.abort()
       }
@@ -171,13 +178,15 @@ export async function fetchJsonWithRetry<T>(
       }
       if (attempt < retries) {
         await new Promise<void>((resolve, reject) => {
-          const timer = setTimeout(resolve, delayMs)
+          const onAbort = () => {
+            clearTimeout(timer)
+            reject(new DOMException('The user aborted a request.', 'AbortError'))
+          }
+          const timer = setTimeout(() => {
+            signal?.removeEventListener('abort', onAbort)
+            resolve()
+          }, delayMs)
           if (signal) {
-            const onAbort = () => {
-              clearTimeout(timer)
-              signal.removeEventListener('abort', onAbort)
-              reject(new DOMException('The user aborted a request.', 'AbortError'))
-            }
             signal.addEventListener('abort', onAbort, { once: true })
           }
         })

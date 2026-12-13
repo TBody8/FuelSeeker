@@ -30,6 +30,8 @@ const LEGACY_CONTAMINATED_PREFIXES = [
   'gasolineras:nationwide',
   'gasolineras:hist',
   'gasolineras:national',
+  'gasolineras:v2:',
+  'gasolineras:member-v2:',
 ]
 
 /**
@@ -228,6 +230,7 @@ export function getCachedStationsSync(
 
 export interface FetchStationsOptions {
   forceRefresh?: boolean
+  signal?: AbortSignal
 }
 
 /**
@@ -241,9 +244,10 @@ export async function fetchStationsByProvince(
 ): Promise<Station[]> {
   const requestKey = `prov_${provinceId}`
   const forceRefresh = Boolean(options?.forceRefresh)
+  const signal = options?.signal
 
-  // Deduplicación de solicitud en vuelo
-  const inFlight = inFlightRequests.get(requestKey)
+  // Deduplicación de solicitud en vuelo (respetando forceRefresh cuando el usuario reintenta)
+  const inFlight = !forceRefresh ? inFlightRequests.get(requestKey) : undefined
   if (inFlight) {
     return inFlight
   }
@@ -255,10 +259,12 @@ export async function fetchStationsByProvince(
     return cached.data
   }
 
-  const fetchPromise = (async () => {
+  let fetchPromise: Promise<Station[]> | undefined
+  fetchPromise = (async () => {
     try {
       const res = await fetchJsonWithRetry<MitecoResponse>(
         `/EstacionesTerrestres/FiltroProvincia/${provinceId}`,
+        { signal },
       )
       validateMitecoResponse(res)
 
@@ -279,11 +285,15 @@ export async function fetchStationsByProvince(
 
       return stations
     } finally {
-      inFlightRequests.delete(requestKey)
+      if (inFlightRequests.get(requestKey) === fetchPromise) {
+        inFlightRequests.delete(requestKey)
+      }
     }
   })()
 
-  inFlightRequests.set(requestKey, fetchPromise)
+  if (!signal) {
+    inFlightRequests.set(requestKey, fetchPromise)
+  }
 
   if (cached && !cached.isFresh && !forceRefresh) {
     if (onBackgroundUpdate) {
@@ -318,6 +328,7 @@ export async function fetchStationsForProvinces(
     uniqueIds,
     3,
     async (id) => fetchStationsByProvince(id, undefined, options),
+    options?.signal,
   )
 
   const mergedStations: Station[] = []
@@ -383,13 +394,15 @@ export async function fetchStationsNationwide(
 ): Promise<Station[]> {
   const requestKey = 'nationwide'
   const forceRefresh = Boolean(options?.forceRefresh)
-  const inFlight = inFlightRequests.get(requestKey)
+  const signal = options?.signal
+  const inFlight = !forceRefresh ? inFlightRequests.get(requestKey) : undefined
   if (inFlight) return inFlight
 
   const cached = getCachedStationsSync(null)
   if (cached?.isFresh && !forceRefresh) return cached.data
 
-  const fetchPromise = (async () => {
+  let fetchPromise: Promise<Station[]> | undefined
+  fetchPromise = (async () => {
     try {
       const provinceIds = OFFICIAL_PROVINCES.map((p) => p.id)
       // Pool de concurrencia <= 3 para no saturar la API ministerial
@@ -397,6 +410,7 @@ export async function fetchStationsNationwide(
         provinceIds,
         3,
         async (id) => fetchStationsByProvince(id, undefined, options),
+        signal,
       )
 
       const mergedMap = new Map<string, Station>()
@@ -416,10 +430,14 @@ export async function fetchStationsNationwide(
       storeEntry('nationwide', stations)
       return stations
     } finally {
-      inFlightRequests.delete(requestKey)
+      if (inFlightRequests.get(requestKey) === fetchPromise) {
+        inFlightRequests.delete(requestKey)
+      }
     }
   })()
 
-  inFlightRequests.set(requestKey, fetchPromise)
+  if (!signal) {
+    inFlightRequests.set(requestKey, fetchPromise)
+  }
   return fetchPromise
 }
